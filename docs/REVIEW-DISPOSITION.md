@@ -22,3 +22,5 @@ Observe seat claude3 reviewed 5eb4046; 16 located observations in eco e4/act-wor
 | O16 | Retained confirmed kv/schema facts and advertise-only-tested rule; opening names router hello as proposed. |
 
 Remaining owner choices: tested carrier offers, protocol extraction, optional live retirement requirement and any stronger write authority. No code or performance verification is asserted by this design disposition.
+
+F16 actual observe O13 subsequently located a leftover table/receiver shorthand request-ack/1.0 despite the clarified exact /1 wire rule. Reopened F15 with purpose-recorded plan worktree, corrected both occurrences to membus.request-ack/1, family membus.request-ack and major1/minor0, linked F16 main0fd7cd3 section8 typed/bootstrap proposal. Existing reviewed relations retained, original proof preserved as verification-v1.json; final source inventory now includes12schemas+2router indexes. This is a located consistency repair, no new code or protocol publication claim.
