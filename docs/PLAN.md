@@ -56,7 +56,7 @@ Retire writes only state/reason on per-family catalogue by owner revision CAS at
 | oulipoly.integration-config/v1,v2; oulipoly.route-request/v1,v2 | harness schemas/configuration*.schema.json, route-request*.schema.json | Preserve old/new exact definitions and no-account v2 semantics. |
 | oulipoly.route-policy/v1; router-assessment/v1; router-decision-log/v1; codec-lifecycle-log/v1 | harness schema files and router-contracts-v2.json | Assessment and success-only logs remain independent protocols. |
 | oulipoly.router-contract-index/v1,v2 | harness schemas/router-contracts.json and router-contracts-v2.json | Immutable indexes retained as source discovery documents; not definition schemas for other rows. |
-| membus.request-ack/1.0 | F-E6-16 plan, queued publication | Exact fields supplied by request owner before first implementation; no placeholder shape asserted as implemented. |
+| membus.request-ack/1 (family membus.request-ack, major1 minor0) | F-E6-16 main0fd7cd3, typed encoding/bootstrap proposal section8, queued publication | Exact fields/bytes owner-frozen before first implementation; no placeholder shape asserted implemented. |
 
 JSON `$id` and exact file digests in the Act source inventory are the authority if the abbreviated names in this table differ. Publish initial documents from immutable source commits, not growing PLAN paths without a frozen version. Republishing changed PLAN bytes under one version is forbidden; separate extracted protocol definition must be finalized by its owner. Definition lifecycle (proposed/published) is metadata, distinct from client binary support.
 
@@ -64,7 +64,7 @@ Harness capability integration, few lines in its integration library: load bundl
 
 Model-router: preserve today's CLI diagnostics (no full route-request wrapper implemented at cacacb8). When owner commissions its hello, load v1/v2 bundled definitions and advertise only tested route-request versions; require policy/v1 when route-request/v2 is selected; reject downgrade that would lose caller policy; keep current exact IDs in all records. Configuration readers branch on integration-config protocol independently. No account inventory enters registry, and no configuration service is created.
 
-Request receiver: load/pin request-ack/1.0; negotiate the generic ack before sending a request eligible for receipts; explicitly execute ack carrying request and receiver identity. ccmsg pipe delivery cannot manufacture that ack. Offline known ack works with bundle digest; unknown ack refuses visibly. Inbox consumes receipt protocol rather than assuming displayed/read/completed equivalence. Router/inbox sections are sent to the first loop's ledger; their adoption remains its owners' act.
+Request receiver: load/pin exact membus.request-ack/1 (major1/minor0); asynchronous receiver offer/request selected context uses caller-owned fixed bootstrap from F16 section8, no imagined live ack-service connection. Explicitly execute ack carrying composite request and receiver identity. ccmsg pipe delivery cannot manufacture ack. Known bundle digest works without registry; unknown refuses. Inbox consumes receipt protocol rather than equating display/read/completion. Router/inbox sections sent to first-loop ledger; adoption remains owners' act.
 
 ## 6. Dependencies, measurements, milestones and tests
 
