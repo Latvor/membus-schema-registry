@@ -1,0 +1,18 @@
+{
+  "protocol": "membus.schema-registry/1",
+  "meaning": "Existing governing design and dispositions frozen as exact Git blob bytes; no new protocol definition or capability advertisement",
+  "major": 1,
+  "minor": 0,
+  "contracts": [
+    {
+      "bytes": 19738,
+      "source_ref": "acd3682ae7c847799d6584aecc797a45891bf8a7:docs/PLAN.md",
+      "sha256": "6a63e067992b11d873dcbafeea4673eb002f323e836eca063d4a3e9506bccdfd"
+    },
+    {
+      "bytes": 3894,
+      "source_ref": "acd3682ae7c847799d6584aecc797a45891bf8a7:docs/REVIEW-DISPOSITION.md",
+      "sha256": "e9584fa388ffd26cb7a11a47679b304280262de2edc5e4db53f219eb7a8fa039"
+    }
+  ]
+}

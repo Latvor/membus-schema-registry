@@ -223,15 +223,36 @@ fn concurrent_publication_restart_repair_retirement_and_outage() {
     fs::create_dir_all(&root).unwrap();
     let pipe = format!(r"\\.\pipe\schema-fixture-{}-{stamp}", std::process::id());
     let mut server = Some(Server::start(&root, &pipe, 1));
+    let mut small = SdkStore::new(
+        Client::connect_pipe(
+            Path::new(&pipe),
+            Options::new("small-frame", 1024),
+            d().local,
+        )
+        .unwrap(),
+        "small".into(),
+    )
+    .unwrap();
+    assert!(matches!(
+        small.cas("unsent", 0, &vec![0; 1500], "unsent", d()),
+        Err(schema_registry::Error::Store(
+            membus::client::Error::Invalid("frame limit")
+        ))
+    ));
+    assert!(small.pending().is_none());
+    assert!(small.get("unsent", d()).unwrap().is_none());
+    small.cas("fitting", 0, b"fits", "fitting", d()).unwrap();
+    assert_eq!(small.get("fitting", d()).unwrap().unwrap().bytes, b"fits");
+    drop(small);
     let cli_document = root.join("cli-document");
-    fs::write(&cli_document, b"owned CLI schema bytes\n").unwrap();
+    fs::write(&cli_document, include_bytes!("../bundles/kv1.md")).unwrap();
     let cli = Command::new(env!("CARGO_BIN_EXE_schema"))
         .args([
             "publish",
             "--id",
-            "cli-owned",
+            "membus.kv",
             "--wire-id",
-            "fixture/1",
+            "membus.kv/1",
             "--version",
             "1.0",
             "--document",
@@ -266,7 +287,7 @@ fn concurrent_publication_restart_repair_retirement_and_outage() {
         .args([
             "resolve",
             "--id",
-            "cli-owned",
+            "membus.kv",
             "--version",
             "1.0",
             "--pipe",
@@ -280,7 +301,7 @@ fn concurrent_publication_restart_repair_retirement_and_outage() {
     let value: serde_json::Value = serde_json::from_slice(&cli.stdout).unwrap();
     assert_eq!(
         value["document"]["identity"]["sha256"],
-        digest(b"owned CLI schema bytes\n")
+        digest(include_bytes!("../bundles/kv1.md"))
     );
     println!("actual schema CLI publishes/resolves one owned schema through shared SDK");
     let uncertain = doc("uncertain", 0, b"one immutable effect");
@@ -304,6 +325,23 @@ fn concurrent_publication_restart_repair_retirement_and_outage() {
     uncertain_registry
         .store
         .replace_client(fault_client(&pipe, false));
+    let held = uncertain_registry
+        .store
+        .pending()
+        .unwrap()
+        .request()
+        .clone();
+    let expired = Deadline {
+        unix_ms: 0,
+        local: Instant::now() - Duration::from_millis(1),
+    };
+    assert!(uncertain_registry.store.retry_pending(expired).is_err());
+    assert_eq!(uncertain_registry.store.pending().unwrap().request(), &held);
+    assert!(uncertain_registry
+        .store
+        .cas("replacement", 0, b"other", "replacement", d())
+        .is_err());
+    assert_eq!(uncertain_registry.store.pending().unwrap().request(), &held);
     uncertain_registry.store.retry_pending(d()).unwrap();
     uncertain_registry
         .publish(&uncertain, 0, "reconcile-catalogue", &policy(), d())
@@ -360,7 +398,55 @@ fn concurrent_publication_restart_repair_retirement_and_outage() {
         r.catalogue("union", d()).unwrap().catalogue.versions.len(),
         2
     );
+    let eligible = r.compatible_range("union", 1, 0, 1, d()).unwrap();
+    assert_eq!(eligible.len(), 2);
+    assert_eq!(eligible[0].identity.version.minor, 0);
+    assert_eq!(eligible[1].identity.version.minor, 1);
     println!("concurrent catalogue CAS preserves both distinct versions");
+    let mut escaped = doc("escaped-physical", 0, &vec![7; MAX_DOCUMENT]);
+    escaped.source_ref = "\u{1}".repeat(4096);
+    let published = r
+        .publish(&escaped, 0, "escaped-physical", &policy(), d())
+        .unwrap();
+    let escaped_key = document_key("escaped-physical", escaped.identity.version).unwrap();
+    let escaped_revision = r.store.get(&escaped_key, d()).unwrap().unwrap().version;
+    assert_eq!(
+        r.resolve(
+            "escaped-physical",
+            escaped.identity.version,
+            Some(&escaped.identity.sha256),
+            d()
+        )
+        .unwrap()
+        .document,
+        escaped
+    );
+    assert_eq!(
+        r.compatible_range("escaped-physical", 1, 0, 0, d())
+            .unwrap(),
+        vec![escaped.clone()]
+    );
+    let mut repeated = escaped.clone();
+    repeated.publisher_claim = "different attribution".into();
+    r.publish(
+        &repeated,
+        published.catalogue_revision,
+        "escaped-repeat",
+        &policy(),
+        d(),
+    )
+    .unwrap();
+    assert_eq!(
+        r.store.get(&escaped_key, d()).unwrap().unwrap().version,
+        escaped_revision
+    );
+    assert_eq!(
+        r.resolve("escaped-physical", escaped.identity.version, None, d())
+            .unwrap()
+            .document,
+        escaped
+    );
+    println!("escaped 1MiB physical publication resolves/discovers and duplicate preserves leaf revision and attribution");
     let a = doc("interrupted", 0, b"exact immutable bytes\n");
     let mut interrupted = Registry {
         store: Interrupt {
@@ -383,10 +469,28 @@ fn concurrent_publication_restart_repair_retirement_and_outage() {
         a
     );
     assert_eq!(r.catalogue("interrupted", d()).unwrap().revision, 0);
+    let leaf_key = document_key("interrupted", a.identity.version).unwrap();
+    let leaf_revision = r.store.get(&leaf_key, d()).unwrap().unwrap().version;
     drop(r);
     drop(server.take());
     server = Some(Server::start(&root, &pipe, 2));
     let mut r = connect(&pipe);
+    assert_eq!(
+        r.resolve(
+            "interrupted",
+            a.identity.version,
+            Some(&a.identity.sha256),
+            d()
+        )
+        .unwrap()
+        .document,
+        a
+    );
+    assert_eq!(r.catalogue("interrupted", d()).unwrap().revision, 0);
+    assert_eq!(
+        r.store.get(&leaf_key, d()).unwrap().unwrap().version,
+        leaf_revision
+    );
     let p = r
         .publish(&a, 0, "repair-after-restart", &policy(), d())
         .unwrap();
@@ -394,6 +498,10 @@ fn concurrent_publication_restart_repair_retirement_and_outage() {
         .publish(&a, p.catalogue_revision, "duplicate", &policy(), d())
         .unwrap();
     assert_eq!(p.catalogue_revision, duplicate.catalogue_revision);
+    assert_eq!(
+        r.store.get(&leaf_key, d()).unwrap().unwrap().version,
+        leaf_revision
+    );
     println!("durable unlisted leaf survives stop/restart; re-publication repairs catalogue; duplicate writes no new revision");
     let bundle = Bundle::from_documents([a.clone()]).unwrap();
     let offers = vec![Offer {

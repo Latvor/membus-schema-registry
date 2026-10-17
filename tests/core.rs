@@ -104,11 +104,14 @@ fn optional_capability_is_absent_and_required_capability_is_named() {
         negotiate(&b, &[offer(&a)], &[offer(&a)], &[r.clone()])
             .unwrap()
             .absent,
-        ["future"]
+        [Absence {
+            family: "test.family".into(),
+            capability: Some("future".into())
+        }]
     );
     r.capabilities.insert("deadline".into());
     assert!(
-        matches!(negotiate(&b,&[offer(&a)],&[offer(&a)],&[r]),Err(Error::RequiredAbsent(name)) if name=="deadline")
+        matches!(negotiate(&b,&[offer(&a)],&[offer(&a)],&[r]),Err(Error::RequiredAbsent{family,capability}) if family=="test.family" && capability=="deadline")
     );
 }
 
@@ -175,7 +178,10 @@ fn highest_exact_context_and_capability_intersection() {
     assert_eq!(chosen.retirement_status, "unknown");
     chosen.validate_dispatch(&b.identity).unwrap();
     assert!(chosen.validate_dispatch(&a.identity).is_err());
-    assert_eq!(chosen.capabilities.len(), 1);
+    assert_eq!(
+        chosen.capabilities,
+        std::collections::BTreeSet::from(["deadline".into()])
+    );
 }
 #[test]
 fn digest_and_wire_conflicts_refuse_before_decode() {
@@ -201,7 +207,10 @@ fn optional_absent_required_named_and_major_cannot_downgrade() {
     r.required = false;
     assert_eq!(
         negotiate(&bundle, &[], &[], &[r.clone()]).unwrap().absent,
-        ["test.family"]
+        [Absence {
+            family: "test.family".into(),
+            capability: None
+        }]
     );
     r.required = true;
     assert!(
@@ -216,7 +225,7 @@ fn optional_absent_required_named_and_major_cannot_downgrade() {
     r.capabilities.insert("deadline".into());
     assert!(matches!(
         negotiate(&bundle, &[offer(&a)], &[offer(&a)], &[r]),
-        Err(Error::RequiredAbsent(_))
+        Err(Error::RequiredAbsent { .. })
     ));
 }
 #[test]
@@ -411,4 +420,247 @@ fn catalogue_missing_and_mismatched_leaves_never_become_candidates() {
         r.compatible_range("test.family", 1, 0, 9, d()),
         Err(Error::DocumentUnavailable)
     ));
+}
+
+#[test]
+fn escaped_maximum_metadata_roundtrips_and_corrupt_bound_refuses() {
+    let mut a = doc(0, &vec![7; MAX_DOCUMENT]);
+    a.identity.family = "\u{1}".repeat(400);
+    a.identity.wire_id = "\u{1}".repeat(400);
+    a.content_kind = "\u{1}".repeat(400);
+    a.publisher_claim = "\u{1}".repeat(1024);
+    a.source_ref = "\u{1}".repeat(4096);
+    a.validate().unwrap();
+    let encoded = serde_json::to_vec(&a).unwrap();
+    assert!(encoded.len() > 2 * MAX_DOCUMENT + 16384);
+    assert!(encoded.len() <= MAX_STORED_DOCUMENT);
+    let mut r = Registry {
+        store: Memory::default(),
+    };
+    let p = r.publish(&a, 0, "escaped", &policy(), d()).unwrap();
+    assert_eq!(
+        r.resolve(
+            &a.identity.family,
+            a.identity.version,
+            Some(&a.identity.sha256),
+            d()
+        )
+        .unwrap()
+        .document,
+        a
+    );
+    assert_eq!(
+        r.compatible_range(&a.identity.family, 1, 0, 0, d())
+            .unwrap(),
+        vec![a.clone()]
+    );
+    let mut duplicate = a.clone();
+    duplicate.publisher_claim = "other attribution".into();
+    r.publish(
+        &duplicate,
+        p.catalogue_revision,
+        "duplicate",
+        &policy(),
+        d(),
+    )
+    .unwrap();
+    assert_eq!(r.store.writes, 2);
+    assert_eq!(
+        r.resolve(&a.identity.family, a.identity.version, None, d())
+            .unwrap()
+            .document
+            .publisher_claim,
+        a.publisher_claim
+    );
+    let k = document_key(&a.identity.family, a.identity.version).unwrap();
+    r.store.values.get_mut(&k).unwrap().bytes = vec![0; MAX_STORED_DOCUMENT + 1];
+    assert!(matches!(
+        r.resolve(&a.identity.family, a.identity.version, None, d()),
+        Err(Error::DocumentTooLarge)
+    ));
+}
+#[test]
+fn live_filters_retired_unloaded_winner_but_validates_original_inputs() {
+    let low = doc(0, b"low");
+    let high = doc(1, b"high");
+    let b = Bundle::from_documents([low.clone()]).unwrap();
+    let mut r = Registry {
+        store: Memory::default(),
+    };
+    let p = r.publish(&low, 0, "low", &policy(), d()).unwrap();
+    let p = r
+        .publish(&high, p.catalogue_revision, "high", &policy(), d())
+        .unwrap();
+    let offers = vec![offer(&low), offer(&high)];
+    assert!(matches!(
+        r.negotiate_live(&b, &offers, &offers, &[requirement()], d()),
+        Err(Error::RegistryUnavailable)
+    ));
+    r.retire(
+        &high.identity,
+        p.catalogue_revision,
+        "old",
+        "retire",
+        &policy(),
+        d(),
+    )
+    .unwrap();
+    let n = r
+        .negotiate_live(&b, &offers, &offers, &[requirement()], d())
+        .unwrap();
+    assert_eq!(n.selected[0].identity, low.identity);
+    assert_eq!(n.selected[0].freshness, "live_catalogue");
+    assert_eq!(n.selected[0].retirement_status, "active");
+    let mut malformed = offers.clone();
+    malformed[1].max_frame = 0;
+    assert!(matches!(
+        r.negotiate_live(&b, &malformed, &offers, &[requirement()], d()),
+        Err(Error::Invalid(_))
+    ));
+    let mut mismatch = offers.clone();
+    mismatch[1].identity.sha256 = digest(b"conflict");
+    assert!(matches!(
+        r.negotiate_live(&b, &offers, &mismatch, &[requirement()], d()),
+        Err(Error::DigestMismatch)
+    ));
+    let mut required = requirement();
+    required.capabilities.insert("deadline".into());
+    let mut supported = offer(&low);
+    supported.capabilities.insert("deadline".into());
+    for (local, peer) in [
+        (vec![supported.clone()], vec![offer(&low)]),
+        (vec![offer(&low)], vec![supported]),
+    ] {
+        assert!(matches!(
+            negotiate(&b, &local, &peer, &[required.clone()]),
+            Err(Error::RequiredAbsent { .. })
+        ));
+    }
+}
+#[test]
+fn live_warming_and_unavailable_catalogue_are_distinct() {
+    struct Down {
+        warming: bool,
+        calls: usize,
+    }
+    impl Store for Down {
+        fn get(&mut self, _: &str, _: Deadline) -> Result<Option<CommittedValue>> {
+            self.calls += 1;
+            if self.warming {
+                Err(store_error(membus::client::Error::Refused(Refusal {
+                    code: 11,
+                    name: "warming".into(),
+                    transient: true,
+                })))
+            } else {
+                Err(Error::RegistryUnavailable)
+            }
+        }
+        fn cas(&mut self, _: &str, _: u64, _: &[u8], _: &str, _: Deadline) -> Result<u64> {
+            panic!("no mutation")
+        }
+    }
+    let a = doc(0, b"a");
+    let b = Bundle::from_documents([a.clone()]).unwrap();
+    for warming in [true, false] {
+        let mut r = Registry {
+            store: Down { warming, calls: 0 },
+        };
+        let error = r
+            .negotiate_live(&b, &[offer(&a)], &[offer(&a)], &[requirement()], d())
+            .unwrap_err();
+        assert_eq!(
+            error.code(),
+            if warming {
+                "registry_warming"
+            } else {
+                "registry_unavailable"
+            }
+        );
+        assert_eq!(r.store.calls, 1);
+    }
+}
+#[test]
+fn cli_absence_scope_and_required_refusal_preserve_family() {
+    use std::{
+        fs,
+        process::Command,
+        time::{SystemTime, UNIX_EPOCH},
+    };
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("var/cli-scope")
+        .join(
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+                .to_string(),
+        );
+    fs::create_dir_all(&root).unwrap();
+    let bundles = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("bundles");
+    let b = Bundle::load(&bundles).unwrap();
+    let identities: Vec<_> = b.identities().take(2).cloned().collect();
+    let offers: Vec<_> = identities
+        .iter()
+        .map(|i| Offer {
+            identity: i.clone(),
+            capabilities: Default::default(),
+            max_frame: 4096,
+        })
+        .collect();
+    let mut requirements: Vec<_> = identities
+        .iter()
+        .map(|i| Requirement {
+            family: i.family.clone(),
+            major: i.version.major,
+            min_minor: 0,
+            max_minor: 0,
+            required: true,
+            capabilities: Default::default(),
+            optional_capabilities: std::collections::BTreeSet::from(["deadline".into()]),
+        })
+        .collect();
+    let mut optional = requirement();
+    optional.family = "deadline".into();
+    optional.required = false;
+    requirements.push(optional);
+    let local = root.join("local.json");
+    let req = root.join("required.json");
+    fs::write(&local, serde_json::to_vec(&offers).unwrap()).unwrap();
+    let run = |requirements: &Vec<Requirement>| {
+        fs::write(&req, serde_json::to_vec(requirements).unwrap()).unwrap();
+        let mut c = Command::new(env!("CARGO_BIN_EXE_schema"));
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            c.creation_flags(0x08000000);
+        }
+        c.arg("negotiate")
+            .arg("--bundle")
+            .arg(&bundles)
+            .arg("--local")
+            .arg(&local)
+            .arg("--peer")
+            .arg(&local)
+            .arg("--required")
+            .arg(&req)
+            .output()
+            .unwrap()
+    };
+    let out = run(&requirements);
+    assert!(out.status.success());
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    for i in 0..2 {
+        assert_eq!(value["absent"][i]["family"], identities[i].family);
+        assert_eq!(value["absent"][i]["capability"], "deadline");
+    }
+    assert_eq!(value["absent"][2]["family"], "deadline");
+    assert!(value["absent"][2]["capability"].is_null());
+    requirements[0].capabilities.insert("deadline".into());
+    let out = run(&requirements);
+    assert!(!out.status.success());
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["error"], "required_absent");
+    assert_eq!(value["scope"]["family"], identities[0].family);
+    assert_eq!(value["scope"]["capability"], "deadline");
 }

@@ -176,7 +176,7 @@ impl<S: Store> Registry<S> {
         let key = document_key(family, version)?;
         budget(d)?;
         let v = self.store.get(&key, d)?.ok_or(Error::DocumentUnavailable)?;
-        if v.bytes.len() > 2 * MAX_DOCUMENT + 16384 {
+        if v.bytes.len() > MAX_STORED_DOCUMENT {
             return Err(Error::DocumentTooLarge);
         }
         let doc: Document = serde_json::from_slice(&v.bytes)?;
@@ -211,6 +211,9 @@ impl<S: Store> Registry<S> {
         let cat_key = catalogue_key(&doc.identity.family)?;
         let leaf_op = operation(op, "leaf")?;
         let bytes = serde_json::to_vec(doc)?;
+        if bytes.len() > MAX_STORED_DOCUMENT {
+            return Err(Error::DocumentTooLarge);
+        }
         budget(d)?;
         let initial = self.catalogue(&doc.identity.family, d)?;
         if initial.revision != expected_catalogue_revision {
@@ -226,7 +229,7 @@ impl<S: Store> Registry<S> {
             budget(d)?;
             match self.store.get(&leaf, d)? {
                 Some(v) => {
-                    if v.bytes.len() > 2 * MAX_DOCUMENT + 16384 {
+                    if v.bytes.len() > MAX_STORED_DOCUMENT {
                         return Err(Error::DocumentTooLarge);
                     }
                     let existing: Document = serde_json::from_slice(&v.bytes)?;
@@ -405,7 +408,7 @@ impl<S: Store> Registry<S> {
         let mut out = vec![];
         for (e, v) in eligible.into_iter().zip(values) {
             let v = v.ok_or(Error::DocumentUnavailable)?;
-            if v.bytes.len() > 2 * MAX_DOCUMENT + 16384 {
+            if v.bytes.len() > MAX_STORED_DOCUMENT {
                 return Err(Error::DocumentTooLarge);
             }
             let document: Document = serde_json::from_slice(&v.bytes)?;
@@ -426,7 +429,7 @@ impl<S: Store> Registry<S> {
         d: Deadline,
     ) -> Result<Negotiated> {
         // Validate original sets before filtering; malformed offers cannot disappear through discovery.
-        let _ = negotiate(bundle, local, peer, requirements)?;
+        validate_negotiation_inputs(local, peer, requirements)?;
         let mut eligible = BTreeSet::new();
         for r in requirements {
             let h = self.catalogue(&r.family, d)?;

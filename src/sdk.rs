@@ -5,6 +5,7 @@ use membus::client::{Ack, Attempt, Client, CommittedValue, Deadline, MutationReq
 pub struct SdkStore<T: Transport> {
     client: Client<T>,
     pending: Option<Attempt>,
+    uncertain: bool,
     read_identity: String,
     reads: u64,
 }
@@ -16,6 +17,7 @@ impl<T: Transport> SdkStore<T> {
         Ok(Self {
             client,
             pending: None,
+            uncertain: false,
             read_identity,
             reads: 0,
         })
@@ -37,13 +39,26 @@ impl<T: Transport> SdkStore<T> {
         match result {
             Ok(reply) => {
                 self.pending = None;
+                self.uncertain = false;
                 Ok(reply.version)
             }
             Err(e @ membus::client::Error::Refused(_)) => {
                 self.pending = None;
+                self.uncertain = false;
                 Err(store_error(e))
             }
-            Err(e) => Err(store_error(e)),
+            Err(e @ membus::client::Error::Uncertain { .. }) => {
+                self.uncertain = true;
+                Err(store_error(e))
+            }
+            Err(e) => {
+                // A fresh attempt's local rejection is known unsent. A later
+                // local rejection cannot settle an earlier uncertain send.
+                if !self.uncertain {
+                    self.pending = None;
+                }
+                Err(store_error(e))
+            }
         }
     }
 }
@@ -109,6 +124,7 @@ impl<T: Transport> Store for SdkStore<T> {
             }
         } else {
             self.pending = Some(self.client.prepare(request).map_err(store_error)?);
+            self.uncertain = false;
         }
         self.retry_pending(d)
     }

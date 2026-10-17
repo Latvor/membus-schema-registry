@@ -13,6 +13,9 @@ use std::{
 
 pub const PROTOCOL: &str = "membus.schema-registry/1";
 pub const MAX_DOCUMENT: usize = 1024 * 1024;
+// Hex payload plus JSON escaping: legal metadata strings total <=6,320 UTF-8
+// bytes, each expanding by at most six; fixed fields fit in the remaining room.
+pub const MAX_STORED_DOCUMENT: usize = 2 * MAX_DOCUMENT + 65536;
 pub const MAX_CATALOGUE: usize = 64 * 1024;
 pub const MAX_VERSIONS: usize = 128;
 pub type Result<T> = std::result::Result<T, Error>;
@@ -34,7 +37,10 @@ pub enum Error {
         expected: u64,
         actual: u64,
     },
-    RequiredAbsent(String),
+    RequiredAbsent {
+        family: String,
+        capability: String,
+    },
     UnsupportedProtocol {
         family: String,
         offered: Vec<Identity>,
@@ -62,7 +68,7 @@ impl Error {
             Self::DocumentUnavailable => "document_unavailable",
             Self::RegistryUnavailable => "registry_unavailable",
             Self::RegistryWarming => "registry_warming",
-            Self::RequiredAbsent(_) => "required_absent",
+            Self::RequiredAbsent { .. } => "required_absent",
             Self::UnsupportedProtocol { .. } => "unsupported_protocol",
             Self::RetentionPolicyUnknown => "retention_policy_unknown",
             Self::CatalogueConflict { .. } => "catalogue_conflict",
@@ -335,17 +341,39 @@ impl SelectedContext {
         Ok(())
     }
 }
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Absence {
+    pub family: String,
+    /// None denotes the family itself; Some names a capability in this family.
+    pub capability: Option<String>,
+}
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Negotiated {
     pub protocol: String,
     pub selected: Vec<SelectedContext>,
-    pub absent: Vec<String>,
+    pub absent: Vec<Absence>,
 }
 
 /// Operates only on already loaded definitions and caller-declared tested offers.
 /// Merely loading a definition never advertises an implementation.
 pub fn negotiate(
     bundle: &Bundle,
+    local: &[Offer],
+    peer: &[Offer],
+    requirements: &[Requirement],
+) -> Result<Negotiated> {
+    negotiate_inner(Some(bundle), local, peer, requirements)
+}
+pub(crate) fn validate_negotiation_inputs(
+    local: &[Offer],
+    peer: &[Offer],
+    requirements: &[Requirement],
+) -> Result<()> {
+    // Preserve original-set admission checks without resolving an as-yet ineligible winner.
+    negotiate_inner(None, local, peer, requirements).map(|_| ())
+}
+fn negotiate_inner(
+    bundle: Option<&Bundle>,
     local: &[Offer],
     peer: &[Offer],
     requirements: &[Requirement],
@@ -413,10 +441,15 @@ pub fn negotiate(
             })
             .max_by_key(|(a, _)| a.identity.version);
         if let Some((a, b)) = best {
-            bundle.resolve(&a.identity)?;
+            if let Some(bundle) = bundle {
+                bundle.resolve(&a.identity)?;
+            }
             for cap in &r.optional_capabilities {
                 if !a.capabilities.contains(cap) || !b.capabilities.contains(cap) {
-                    out.absent.push(cap.clone());
+                    out.absent.push(Absence {
+                        family: r.family.clone(),
+                        capability: Some(cap.clone()),
+                    });
                 }
             }
             out.selected.push(SelectedContext {
@@ -432,7 +465,10 @@ pub fn negotiate(
                 retirement_status: "unknown".into(),
             });
         } else if !r.required {
-            out.absent.push(r.family.clone());
+            out.absent.push(Absence {
+                family: r.family.clone(),
+                capability: None,
+            });
         } else if ours.is_empty() || theirs.is_empty() {
             return Err(Error::UnsupportedProtocol {
                 family: r.family.clone(),
@@ -457,7 +493,10 @@ pub fn negotiate(
                 .iter()
                 .find(|c| !a.capabilities.contains(*c) || !b.capabilities.contains(*c))
                 .ok_or(Error::Invalid("required capability"))?;
-            return Err(Error::RequiredAbsent(missing.clone()));
+            return Err(Error::RequiredAbsent {
+                family: r.family.clone(),
+                capability: missing.clone(),
+            });
         } else {
             return Err(Error::UnsupportedProtocol {
                 family: r.family.clone(),

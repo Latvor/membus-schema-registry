@@ -28,9 +28,9 @@ computed over document bytes alone. All library mutations request flush.
 `CatalogueHead.revision` is the committed KV revision used for CAS and CLI
 `--expected-catalog`. `Catalogue.catalogue_revision` is its separate monotonically
 increasing per-family generation. An initially stale expected KV revision
-refuses. Races after the initial precondition re-read and merge the same intent;
+refuses. Publication races after the initial precondition re-read and merge the same intent;
 committed conflict and pending reservation remain distinct. Pending reservations
-use bounded jitter inside the original deadline. A duplicate leaf with identical
+use bounded jitter inside the original deadline. Retirement performs one CAS and returns conflicts or pending reservations to its caller. A duplicate leaf with identical
 identity and bytes succeeds without replacing its original attributed metadata.
 
 Publication requires the operator's explicit release-pinned nonexpiring
@@ -97,3 +97,5 @@ The typed Rust interfaces are the authoritative supported API. Harness/request
 carrier owners still supply tested offers, fixed bootstrap decoding and actual
 receiving/dispatch integration. This core installs no daemon, migrates no existing
 caller and deletes no active implementation.
+
+Stored documents share one finite bound: twice the 1 MiB payload plus 64 KiB for the maximum JSON-escaped metadata and fixed fields. Publication checks that bound before mutation; all stored readers apply it. Absence results contain family plus optional capability (null means the family itself); required-capability refusals retain both names. Known unsent adapter rejections release fresh intent; a later local failure never clears earlier uncertain intent.

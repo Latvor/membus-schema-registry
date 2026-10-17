@@ -265,9 +265,20 @@ fn main() {
     match run() {
         Ok(v) => println!("{v}"),
         Err(e) => {
+            let scope = match &e {
+                Error::RequiredAbsent { family, capability } => {
+                    json!({"family":family,"capability":capability})
+                }
+                Error::UnsupportedProtocol {
+                    family,
+                    offered,
+                    peer,
+                } => json!({"family":family,"offered":offered,"peer":peer}),
+                _ => Value::Null,
+            };
             println!(
                 "{}",
-                json!({"protocol":PROTOCOL,"error":e.code(),"detail":e.to_string()})
+                json!({"protocol":PROTOCOL,"error":e.code(),"detail":e.to_string(),"scope":scope})
             );
             std::process::exit(1)
         }
