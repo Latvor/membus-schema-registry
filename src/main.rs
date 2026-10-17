@@ -1,0 +1,275 @@
+use membus::client::{Client, Deadline, Options, Transport};
+use schema_registry::{registry::*, sdk::SdkStore, *};
+use serde_json::{json, Value};
+use std::{
+    collections::BTreeMap,
+    path::Path,
+    time::{Duration, Instant},
+};
+
+struct Args {
+    command: String,
+    values: BTreeMap<String, String>,
+}
+impl Args {
+    fn parse() -> Result<Self> {
+        let mut args = std::env::args().skip(1);
+        let command = args.next().ok_or(Error::Invalid(
+            "expected publish/resolve/compatible/retire/negotiate",
+        ))?;
+        let mut values = BTreeMap::new();
+        while let Some(flag) = args.next() {
+            if !flag.starts_with("--") {
+                return Err(Error::Invalid("expected --option value"));
+            }
+            let v = if flag == "--require-live-catalogue" {
+                "true".into()
+            } else {
+                args.next().ok_or(Error::Invalid("missing option value"))?
+            };
+            if values.insert(flag, v).is_some() {
+                return Err(Error::Invalid("duplicate option"));
+            }
+        }
+        let common = ["--bundle", "--pipe", "--tcp", "--timeout-ms"];
+        let allowed: &[&str] = match command.as_str() {
+            "publish" => &[
+                "--id",
+                "--wire-id",
+                "--version",
+                "--document",
+                "--expected-catalog",
+                "--operation-id",
+                "--kv-nonexpiring-definition",
+                "--publisher-claim",
+                "--source-ref",
+                "--content-kind",
+            ],
+            "retire" => &[
+                "--id",
+                "--wire-id",
+                "--version",
+                "--digest",
+                "--expected-catalog",
+                "--operation-id",
+                "--kv-nonexpiring-definition",
+                "--reason",
+            ],
+            "resolve" => &["--id", "--version", "--digest", "--require-live-catalogue"],
+            "compatible" => &["--id", "--major", "--min-minor", "--max-minor"],
+            "negotiate" => &[
+                "--local",
+                "--peer",
+                "--required",
+                "--require-live-catalogue",
+            ],
+            _ => return Err(Error::Invalid("unknown command")),
+        };
+        if values
+            .keys()
+            .any(|k| !common.contains(&k.as_str()) && !allowed.contains(&k.as_str()))
+        {
+            return Err(Error::Invalid("unknown option"));
+        }
+        if values.contains_key("--tcp") && values.contains_key("--pipe") {
+            return Err(Error::Invalid("select one endpoint"));
+        }
+        Ok(Self { command, values })
+    }
+    fn val(&self, k: &str) -> Result<&str> {
+        self.values
+            .get(k)
+            .map(String::as_str)
+            .ok_or(Error::Invalid("missing required option"))
+    }
+    fn opt(&self, k: &str) -> Option<&str> {
+        self.values.get(k).map(String::as_str)
+    }
+    fn number<T: std::str::FromStr>(&self, k: &str) -> Result<T> {
+        self.val(k)?
+            .parse()
+            .map_err(|_| Error::Invalid("unsigned integer option"))
+    }
+    fn version(&self) -> Result<Version> {
+        let (major, minor) = self
+            .val("--version")?
+            .split_once('.')
+            .ok_or(Error::Invalid("version M.m"))?;
+        Ok(Version {
+            major: major.parse().map_err(|_| Error::Invalid("major"))?,
+            minor: minor.parse().map_err(|_| Error::Invalid("minor"))?,
+        })
+    }
+}
+fn load_json<T: serde::de::DeserializeOwned>(path: &str) -> Result<T> {
+    Ok(serde_json::from_slice(&read_bounded(
+        Path::new(path),
+        MAX_CATALOGUE,
+    )?)?)
+}
+fn bundle(a: &Args) -> Result<Bundle> {
+    match a.opt("--bundle") {
+        Some(p) => Bundle::load(Path::new(p)),
+        None => Ok(Bundle::default()),
+    }
+}
+fn identity(a: &Args) -> Result<Identity> {
+    let i = Identity {
+        family: a.val("--id")?.into(),
+        wire_id: a.val("--wire-id")?.into(),
+        version: a.version()?,
+        sha256: a.val("--digest")?.into(),
+    };
+    i.validate()?;
+    Ok(i)
+}
+fn deadline(a: &Args) -> Result<Deadline> {
+    let ms = a
+        .opt("--timeout-ms")
+        .unwrap_or("5000")
+        .parse::<u64>()
+        .map_err(|_| Error::Invalid("timeout"))?;
+    if ms == 0 || ms > 60000 {
+        return Err(Error::Invalid("timeout 1..60000ms"));
+    }
+    Ok(Deadline {
+        unix_ms: membus::now_ms() + ms,
+        local: Instant::now() + Duration::from_millis(ms),
+    })
+}
+fn online<T: Transport>(a: &Args, client: Client<T>, d: Deadline) -> Result<Value> {
+    let mut registry = Registry {
+        store: SdkStore::new(client, "schema-cli".into())?,
+    };
+    let policy = PublicationPolicy::ReleasePinnedNonexpiring {
+        kv_definition_sha256: a.opt("--kv-nonexpiring-definition").unwrap_or("").into(),
+    };
+    let result = match a.command.as_str() {
+        "publish" => {
+            let bytes = read_bounded(Path::new(a.val("--document")?), MAX_DOCUMENT)?;
+            let doc = Document {
+                identity: Identity {
+                    family: a.val("--id")?.into(),
+                    wire_id: a.val("--wire-id")?.into(),
+                    version: a.version()?,
+                    sha256: digest(&bytes),
+                },
+                content_kind: a.val("--content-kind")?.into(),
+                publisher_claim: a.val("--publisher-claim")?.into(),
+                source_ref: a.val("--source-ref")?.into(),
+                bytes,
+            };
+            serde_json::to_value(registry.publish(
+                &doc,
+                a.number("--expected-catalog")?,
+                a.val("--operation-id")?,
+                &policy,
+                d,
+            )?)?
+        }
+        "retire" => {
+            json!({"protocol":PROTOCOL,"catalogue":registry.retire(&identity(a)?,a.number("--expected-catalog")?,a.val("--reason")?,a.val("--operation-id")?,&policy,d)?})
+        }
+        "compatible" => {
+            json!({"protocol":PROTOCOL,"candidates":registry.compatible_range(a.val("--id")?,a.number("--major")?,a.number("--min-minor")?,a.number("--max-minor")?,d)?})
+        }
+        "resolve" => {
+            let mut r = match bundle(a)?.exact(a.val("--id")?, a.version()?, a.opt("--digest"))? {
+                Some(doc) => Resolution {
+                    protocol: PROTOCOL.into(),
+                    document: doc.clone(),
+                    source: "bundle".into(),
+                    catalogue_revision: None,
+                    retirement_status: "unknown".into(),
+                    freshness: "bundle".into(),
+                },
+                None => registry.resolve(a.val("--id")?, a.version()?, a.opt("--digest"), d)?,
+            };
+            if a.opt("--require-live-catalogue").is_some() {
+                let h = registry.catalogue(a.val("--id")?, d)?;
+                let e = h
+                    .catalogue
+                    .versions
+                    .iter()
+                    .find(|e| e.identity == r.document.identity)
+                    .ok_or(Error::DocumentUnavailable)?;
+                r.catalogue_revision = Some(h.revision);
+                r.freshness = "live_catalogue".into();
+                r.retirement_status = if e.retired { "retired" } else { "active" }.into();
+            }
+            serde_json::to_value(r)?
+        }
+        "negotiate" => serde_json::to_value(registry.negotiate_live(
+            &bundle(a)?,
+            &load_json::<Vec<Offer>>(a.val("--local")?)?,
+            &load_json::<Vec<Offer>>(a.val("--peer")?)?,
+            &load_json::<Vec<Requirement>>(a.val("--required")?)?,
+            d,
+        )?)?,
+        _ => return Err(Error::Invalid("command")),
+    };
+    Ok(result)
+}
+fn run() -> Result<Value> {
+    let a = Args::parse()?;
+    if a.opt("--require-live-catalogue").is_none() {
+        match a.command.as_str() {
+            "negotiate" => {
+                let selection = negotiate(
+                    &bundle(&a)?,
+                    &load_json::<Vec<Offer>>(a.val("--local")?)?,
+                    &load_json::<Vec<Offer>>(a.val("--peer")?)?,
+                    &load_json::<Vec<Requirement>>(a.val("--required")?)?,
+                )?;
+                return Ok(serde_json::to_value(selection)?);
+            }
+            "resolve" => {
+                if let Some(doc) =
+                    bundle(&a)?.exact(a.val("--id")?, a.version()?, a.opt("--digest"))?
+                {
+                    return Ok(serde_json::to_value(Resolution {
+                        protocol: PROTOCOL.into(),
+                        document: doc.clone(),
+                        source: "bundle".into(),
+                        catalogue_revision: None,
+                        retirement_status: "unknown".into(),
+                        freshness: "bundle".into(),
+                    })?);
+                }
+            }
+            _ => {}
+        }
+    }
+    if let Some(id) = a.opt("--id") {
+        validate_name(id)?;
+    }
+    if a.command == "publish" {
+        let _ = read_bounded(Path::new(a.val("--document")?), MAX_DOCUMENT)?;
+    }
+    let d = deadline(&a)?;
+    let options = Options::new("schema-cli", membus::MAX_FRAME);
+    if let Some(tcp) = a.opt("--tcp") {
+        let address = tcp.parse().map_err(|_| Error::Invalid("TCP address"))?;
+        let client = Client::connect_tcp(address, options, d.local).map_err(store_error)?;
+        return online(&a, client, d);
+    }
+    #[cfg(windows)]
+    if let Some(pipe) = a.opt("--pipe") {
+        let client =
+            Client::connect_pipe(Path::new(pipe), options, d.local).map_err(store_error)?;
+        return online(&a, client, d);
+    }
+    Err(Error::RegistryUnavailable)
+}
+fn main() {
+    match run() {
+        Ok(v) => println!("{v}"),
+        Err(e) => {
+            println!(
+                "{}",
+                json!({"protocol":PROTOCOL,"error":e.code(),"detail":e.to_string()})
+            );
+            std::process::exit(1)
+        }
+    }
+}

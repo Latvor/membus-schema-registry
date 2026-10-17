@@ -1,0 +1,49 @@
+{
+  "type": "object",
+  "properties": {
+    "protocol": {
+      "const": "oulipoly.session-locate-request/v1"
+    },
+    "native_id": {
+      "type": "string"
+    },
+    "preferred_storage_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "preferred_native_scope": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "registry_current_copy_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "registry_evidence_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "preferred_project_key": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "protocol",
+    "native_id"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "oulipoly.session-locate-request/v1",
+  "$comment": "Optional selection parameters default null. Native scope maps an existing owner-provided launch profile through codec-owned storage inventory; configuration does not list routing identities."
+}

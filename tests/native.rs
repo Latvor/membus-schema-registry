@@ -1,0 +1,451 @@
+//! Owned Windows pipe fixture; no installed resident or other owner's state is used.
+#![cfg(windows)]
+use membus::{client::*, pipe_io::Pipe};
+use schema_registry::{registry::*, sdk::SdkStore, *};
+use std::{
+    fs,
+    os::windows::process::CommandExt,
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
+    sync::{Arc, Barrier},
+    thread,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+type R = Registry<SdkStore<Pipe>>;
+// Inject one lost reply at the transport boundary after a real mutation frame.
+// The server and its commit outcome remain real, not a mocked success.
+struct LostReply {
+    pipe: Pipe,
+    armed: bool,
+    lose_read: bool,
+}
+impl std::io::Read for LostReply {
+    fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
+        if self.lose_read {
+            self.lose_read = false;
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                "injected lost mutation reply",
+            ));
+        }
+        std::io::Read::read(&mut self.pipe, b)
+    }
+}
+impl std::io::Write for LostReply {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        let n = std::io::Write::write(&mut self.pipe, b)?;
+        if self.armed && b.get(8) == Some(&membus::CONDITIONAL_PUT) && n > 8 {
+            self.armed = false;
+            self.lose_read = true;
+        }
+        Ok(n)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        std::io::Write::flush(&mut self.pipe)
+    }
+}
+impl Transport for LostReply {
+    fn deadline(&mut self, until: Instant) -> std::io::Result<()> {
+        Transport::deadline(&mut self.pipe, until)
+    }
+}
+fn fault_client(pipe: &str, armed: bool) -> Client<LostReply> {
+    use std::os::windows::fs::OpenOptionsExt;
+    // Use the SDK's overlapped pipe transport; HELLO still goes through Client.
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .share_mode(0)
+        .custom_flags(0x40000000)
+        .open(pipe)
+        .unwrap();
+    Client::handshake(
+        LostReply {
+            pipe: Pipe::new(file, 5000),
+            armed,
+            lose_read: false,
+        },
+        Options::new("lost-reply-fixture", membus::MAX_FRAME),
+        d().local,
+    )
+    .unwrap()
+}
+fn d() -> Deadline {
+    Deadline {
+        unix_ms: membus::now_ms() + 5000,
+        local: Instant::now() + Duration::from_secs(5),
+    }
+}
+fn doc(family: &str, minor: u32, bytes: &[u8]) -> Document {
+    Document {
+        identity: Identity {
+            family: family.into(),
+            wire_id: "fixture/1".into(),
+            version: Version { major: 1, minor },
+            sha256: digest(bytes),
+        },
+        content_kind: "opaque".into(),
+        source_ref: "fixture".into(),
+        publisher_claim: "fixture".into(),
+        bytes: bytes.into(),
+    }
+}
+fn policy() -> PublicationPolicy {
+    PublicationPolicy::ReleasePinnedNonexpiring {
+        kv_definition_sha256: digest(include_bytes!("../bundles/kv1.md")),
+    }
+}
+fn connect(pipe: &str) -> R {
+    Registry {
+        store: SdkStore::new(
+            Client::connect_pipe(
+                Path::new(pipe),
+                Options::new("schema-owned-fixture", membus::MAX_FRAME),
+                d().local,
+            )
+            .unwrap(),
+            "schema-fixture".into(),
+        )
+        .unwrap(),
+    }
+}
+struct Server {
+    child: Child,
+}
+impl Server {
+    fn start(root: &Path, pipe: &str, generation: u32) -> Self {
+        let image = std::env::var_os("SCHEMA_TEST_MEMBUS")
+            .expect("SCHEMA_TEST_MEMBUS must name frozen SDK resident executable");
+        let child = Command::new(image)
+            .arg(root.join("state"))
+            .args([
+                "pipe",
+                pipe,
+                "--heartbeat-ms",
+                "0",
+                "--flush-ms",
+                "0",
+                "--idle-ms",
+                "5000",
+            ])
+            .stdin(Stdio::null())
+            .stdout(fs::File::create(root.join(format!("server-{generation}.stdout"))).unwrap())
+            .stderr(fs::File::create(root.join(format!("server-{generation}.stderr"))).unwrap())
+            .creation_flags(0x08000000)
+            .spawn()
+            .unwrap();
+        let s = Self { child };
+        let until = Instant::now() + Duration::from_secs(10);
+        loop {
+            if Client::connect_pipe(
+                Path::new(pipe),
+                Options::new("schema-fixture-ready", 65536),
+                d().local,
+            )
+            .is_ok()
+            {
+                break;
+            }
+            assert!(Instant::now() < until, "owned server did not start");
+            thread::sleep(Duration::from_millis(20));
+        }
+        s
+    }
+}
+impl Drop for Server {
+    fn drop(&mut self) {
+        if self.child.try_wait().unwrap().is_none() {
+            self.child.kill().unwrap()
+        }
+        let status = self.child.wait().unwrap();
+        println!(
+            "owned server pid={} stopped/waited/reaped {status}",
+            self.child.id()
+        );
+    }
+}
+struct Interrupt {
+    inner: SdkStore<Pipe>,
+}
+impl Store for Interrupt {
+    fn get(&mut self, k: &str, d: Deadline) -> schema_registry::Result<Option<CommittedValue>> {
+        self.inner.get(k, d)
+    }
+    fn cas(
+        &mut self,
+        k: &str,
+        r: u64,
+        b: &[u8],
+        id: &str,
+        d: Deadline,
+    ) -> schema_registry::Result<u64> {
+        if k.starts_with("catalog/") {
+            Err(schema_registry::Error::RegistryUnavailable)
+        } else {
+            self.inner.cas(k, r, b, id, d)
+        }
+    }
+}
+struct Synchronized {
+    inner: SdkStore<Pipe>,
+    barrier: Arc<Barrier>,
+    first: bool,
+}
+impl Store for Synchronized {
+    fn get(&mut self, k: &str, d: Deadline) -> schema_registry::Result<Option<CommittedValue>> {
+        let r = self.inner.get(k, d);
+        if self.first && k.starts_with("catalog/") {
+            self.first = false;
+            self.barrier.wait();
+        }
+        r
+    }
+    fn cas(
+        &mut self,
+        k: &str,
+        r: u64,
+        b: &[u8],
+        id: &str,
+        d: Deadline,
+    ) -> schema_registry::Result<u64> {
+        self.inner.cas(k, r, b, id, d)
+    }
+}
+#[test]
+#[ignore = "explicit owned resident qualification; see README"]
+fn concurrent_publication_restart_repair_retirement_and_outage() {
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let root = PathBuf::from(std::env::var_os("SCHEMA_TEST_ROOT").expect("owned scratch root"))
+        .join(stamp.to_string());
+    fs::create_dir_all(&root).unwrap();
+    let pipe = format!(r"\\.\pipe\schema-fixture-{}-{stamp}", std::process::id());
+    let mut server = Some(Server::start(&root, &pipe, 1));
+    let cli_document = root.join("cli-document");
+    fs::write(&cli_document, b"owned CLI schema bytes\n").unwrap();
+    let cli = Command::new(env!("CARGO_BIN_EXE_schema"))
+        .args([
+            "publish",
+            "--id",
+            "cli-owned",
+            "--wire-id",
+            "fixture/1",
+            "--version",
+            "1.0",
+            "--document",
+        ])
+        .arg(&cli_document)
+        .args([
+            "--content-kind",
+            "opaque",
+            "--publisher-claim",
+            "fixture",
+            "--source-ref",
+            "owned-fixture",
+            "--expected-catalog",
+            "0",
+            "--operation-id",
+            "cli-owned-publication",
+            "--kv-nonexpiring-definition",
+            &digest(include_bytes!("../bundles/kv1.md")),
+            "--pipe",
+            &pipe,
+        ])
+        .creation_flags(0x08000000)
+        .output()
+        .unwrap();
+    fs::write(root.join("cli-publish.json"), &cli.stdout).unwrap();
+    assert!(
+        cli.status.success(),
+        "{}",
+        String::from_utf8_lossy(&cli.stdout)
+    );
+    let cli = Command::new(env!("CARGO_BIN_EXE_schema"))
+        .args([
+            "resolve",
+            "--id",
+            "cli-owned",
+            "--version",
+            "1.0",
+            "--pipe",
+            &pipe,
+        ])
+        .creation_flags(0x08000000)
+        .output()
+        .unwrap();
+    fs::write(root.join("cli-resolve.json"), &cli.stdout).unwrap();
+    assert!(cli.status.success());
+    let value: serde_json::Value = serde_json::from_slice(&cli.stdout).unwrap();
+    assert_eq!(
+        value["document"]["identity"]["sha256"],
+        digest(b"owned CLI schema bytes\n")
+    );
+    println!("actual schema CLI publishes/resolves one owned schema through shared SDK");
+    let uncertain = doc("uncertain", 0, b"one immutable effect");
+    let mut uncertain_registry = Registry {
+        store: SdkStore::new(fault_client(&pipe, true), "uncertainty".into()).unwrap(),
+    };
+    assert!(matches!(
+        uncertain_registry.publish(&uncertain, 0, "same-operation", &policy(), d()),
+        Err(schema_registry::Error::Store(
+            membus::client::Error::Uncertain { .. }
+        ))
+    ));
+    let held_id = uncertain_registry
+        .store
+        .pending()
+        .unwrap()
+        .request()
+        .operation_id
+        .clone();
+    assert_eq!(held_id, "same-operation:leaf");
+    uncertain_registry
+        .store
+        .replace_client(fault_client(&pipe, false));
+    uncertain_registry.store.retry_pending(d()).unwrap();
+    uncertain_registry
+        .publish(&uncertain, 0, "reconcile-catalogue", &policy(), d())
+        .unwrap();
+    drop(uncertain_registry);
+    println!("injected lost reply after real leaf send: retained exact Attempt, reconnected, same-ID retry and catalogue reconciliation");
+    // Both writers observe absent catalogue before either may publish.
+    let barrier = Arc::new(Barrier::new(2));
+    let mut handles = vec![];
+    for i in 0..2 {
+        let p = pipe.clone();
+        let b = barrier.clone();
+        handles.push(thread::spawn(move || {
+            let a = doc("race", 0, if i == 0 { b"A" } else { b"B" });
+            let mut r = Registry {
+                store: Synchronized {
+                    inner: connect(&p).store,
+                    barrier: b,
+                    first: true,
+                },
+            };
+            r.publish(&a, 0, &format!("conflicting-{i}"), &policy(), d())
+        }));
+    }
+    let results: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+    assert_eq!(results.iter().filter(|r| r.is_ok()).count(), 1);
+    assert!(results
+        .iter()
+        .any(|r| matches!(r, Err(schema_registry::Error::ImmutableConflict))));
+    println!("concurrent conflicting leaves: one winner, one immutable_conflict");
+    let barrier = Arc::new(Barrier::new(2));
+    let mut handles = vec![];
+    for i in 0..2 {
+        let p = pipe.clone();
+        let b = barrier.clone();
+        handles.push(thread::spawn(move || {
+            let a = doc("union", i, b"version");
+            let mut r = Registry {
+                store: Synchronized {
+                    inner: connect(&p).store,
+                    barrier: b,
+                    first: true,
+                },
+            };
+            r.publish(&a, 0, &format!("union-{i}"), &policy(), d())
+                .unwrap()
+        }));
+    }
+    for h in handles {
+        h.join().unwrap();
+    }
+    let mut r = connect(&pipe);
+    assert_eq!(
+        r.catalogue("union", d()).unwrap().catalogue.versions.len(),
+        2
+    );
+    println!("concurrent catalogue CAS preserves both distinct versions");
+    let a = doc("interrupted", 0, b"exact immutable bytes\n");
+    let mut interrupted = Registry {
+        store: Interrupt {
+            inner: connect(&pipe).store,
+        },
+    };
+    assert!(interrupted
+        .publish(&a, 0, "interrupted", &policy(), d())
+        .is_err());
+    drop(interrupted);
+    assert_eq!(
+        r.resolve(
+            "interrupted",
+            a.identity.version,
+            Some(&a.identity.sha256),
+            d()
+        )
+        .unwrap()
+        .document,
+        a
+    );
+    assert_eq!(r.catalogue("interrupted", d()).unwrap().revision, 0);
+    drop(r);
+    drop(server.take());
+    server = Some(Server::start(&root, &pipe, 2));
+    let mut r = connect(&pipe);
+    let p = r
+        .publish(&a, 0, "repair-after-restart", &policy(), d())
+        .unwrap();
+    let duplicate = r
+        .publish(&a, p.catalogue_revision, "duplicate", &policy(), d())
+        .unwrap();
+    assert_eq!(p.catalogue_revision, duplicate.catalogue_revision);
+    println!("durable unlisted leaf survives stop/restart; re-publication repairs catalogue; duplicate writes no new revision");
+    let bundle = Bundle::from_documents([a.clone()]).unwrap();
+    let offers = vec![Offer {
+        identity: a.identity.clone(),
+        capabilities: Default::default(),
+        max_frame: 4096,
+    }];
+    let requirements = vec![Requirement {
+        family: "interrupted".into(),
+        major: 1,
+        min_minor: 0,
+        max_minor: 0,
+        required: true,
+        optional_capabilities: Default::default(),
+        capabilities: Default::default(),
+    }];
+    r.retire(
+        &a.identity,
+        p.catalogue_revision,
+        "historical",
+        "retire",
+        &policy(),
+        d(),
+    )
+    .unwrap();
+    assert!(r
+        .compatible_range("interrupted", 1, 0, 0, d())
+        .unwrap()
+        .is_empty());
+    r.resolve("interrupted", a.identity.version, None, d())
+        .unwrap();
+    assert!(r
+        .negotiate_live(&bundle, &offers, &offers, &requirements, d())
+        .is_err());
+    drop(r);
+    drop(server.take());
+    for peers in [1, 8, 32] {
+        for _ in 0..peers {
+            let n = negotiate(&bundle, &offers, &offers, &requirements).unwrap();
+            assert_eq!(n.selected[0].retirement_status, "unknown");
+            assert_eq!(n.selected[0].freshness, "bundle");
+        }
+    }
+    assert!(matches!(
+        negotiate(&Bundle::default(), &offers, &offers, &requirements),
+        Err(schema_registry::Error::RegistryUnavailable)
+    ));
+    assert!(Client::connect_pipe(
+        Path::new(&pipe),
+        Options::new("outage-live-catalogue", 65536),
+        d().local
+    )
+    .is_err());
+    println!("actual server stopped: loaded known triple negotiates 1/8/32 peers in RAM; unknown refuses registry_unavailable; live catalogue connection refuses");
+}

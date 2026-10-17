@@ -1,0 +1,20 @@
+{
+  "protocol": "oulipoly.router-contract-index/v1",
+  "schemas": [
+    "route-request.schema.json",
+    "router-decision-log.schema.json",
+    "codec-lifecycle-log.schema.json"
+  ],
+  "invariants": [
+    "resume requires session_id and underlying_alias",
+    "base alias pools cannot include wrappers",
+    "wrapper forwards underlying_alias with requested_wrapper omitted",
+    "nonempty route_trace or wrapper forwarding resolves base only and ignores presentation host for wrapper selection",
+    "registry host selection applies presentation wrapper only on outermost request; preserve presentation_host separately from base_codec",
+    "trace repeats or exceeding max_hops refuses before launch",
+    "logs and spool correlate stable client_id plus request_id; spool name is SHA256 of unambiguous length-prefixed identifiers",
+    "exit/duration source must be central registry PID+creation time event",
+    "creation_time is registry canonical opaque process-start token unchanged",
+    "optional or unknown log facts are omitted or null, never invented"
+  ]
+}

@@ -1,0 +1,230 @@
+{
+  "protocol": "membus.schema-registry/1",
+  "entries": [
+    {
+      "identity": {
+        "family": "membus.kv",
+        "sha256": "9b921fa04fe0fd06c99f339a505ce01caefd4f4ac76f4558b99c3ccf527ff3e5",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "membus.kv/1"
+      },
+      "source_ref": "aded603186bc98a5c08ce5652915951c2f3c490c:docs/KV1.md",
+      "file": "kv1.md",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "text/markdown"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.session-read",
+        "sha256": "e00060755c478641ad49c7920cb3c71d43454015ac64731af89be849ed0551fe",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.session-read/v1"
+      },
+      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/session-read-v1.schema.json",
+      "file": "session-read-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.session-read-request",
+        "sha256": "8786c02fb951a2f0b2fa2c8f61c180571a9a019b91067c07424f6e33f5b1c01f",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.session-read-request/v1"
+      },
+      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/session-read-request-v1.schema.json",
+      "file": "session-read-request-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.session-locate",
+        "sha256": "cdea5deeb2e771301df6bf712c33dbc025c691dd745b4c86653705f740347eb5",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.session-locate/v1"
+      },
+      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/session-locate-v1.schema.json",
+      "file": "session-locate-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.session-locate-request",
+        "sha256": "6ec494605b6de9379532039fe340886e6a2156a450f9dfa4a5bcfc997b78641b",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.session-locate-request/v1"
+      },
+      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/session-locate-request-v1.schema.json",
+      "file": "session-locate-request-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.integration-config",
+        "sha256": "a032ca6c8357717e9f494fad16ff0e8ac3dd8fd46c49040f92bde20df162b486",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.integration-config/v1"
+      },
+      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/configuration.schema.json",
+      "file": "configuration.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.integration-config",
+        "sha256": "5906b8fa8bce4d33f07ea95db28c31c5a68a58011a5c981fade75d9cd4755a8c",
+        "version": {
+          "minor": 0,
+          "major": 2
+        },
+        "wire_id": "oulipoly.integration-config/v2"
+      },
+      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/configuration-v2.schema.json",
+      "file": "configuration-v2.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.route-request",
+        "sha256": "0800660345dda13da560ddc40826173de3b76389d68abcd17a8e262ab81d792f",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.route-request/v1"
+      },
+      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/route-request.schema.json",
+      "file": "route-request.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.route-request",
+        "sha256": "93616ea43bcdd3ad63db48829792cfc73319092d5b8f9f5361c112ea97a74e1d",
+        "version": {
+          "minor": 0,
+          "major": 2
+        },
+        "wire_id": "oulipoly.route-request/v2"
+      },
+      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/route-request-v2.schema.json",
+      "file": "route-request-v2.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.route-policy",
+        "sha256": "06a7b96b1eca48aaa3f862f49e977b2507f38638b361811fa5a15b7a5e4f5eb9",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.route-policy/v1"
+      },
+      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/route-policy-v1.schema.json",
+      "file": "route-policy-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.router-assessment",
+        "sha256": "71824f2bcbfb7be3563601b2f956799d30009a450974b2daccfb5925ae8c1713",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.router-assessment/v1"
+      },
+      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/router-assessment-v1.schema.json",
+      "file": "router-assessment-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.router-decision-log",
+        "sha256": "dd6ca6985f6326037ec991898ca4b864873a06b69a0d94fc0b0ebbf05d9d6c2f",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.router-decision-log/v1"
+      },
+      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/router-decision-log.schema.json",
+      "file": "router-decision-log.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.codec-lifecycle-log",
+        "sha256": "73e124099d03557ca5aa81c69c563b18bc7416e0f995fbb0945bcf5c647eb63d",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.codec-lifecycle-log/v1"
+      },
+      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/codec-lifecycle-log.schema.json",
+      "file": "codec-lifecycle-log.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.router-contract-index",
+        "sha256": "2382f23348e34b51229aac47c127bede84ee925192096f8dd6eded0299cb95e6",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.router-contract-index/v1"
+      },
+      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/router-contracts.json",
+      "file": "router-contracts.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.router-contract-index",
+        "sha256": "859c28660503878e832a3224cee6882ebfdceb55981fabe5a15d3375883188a1",
+        "version": {
+          "minor": 0,
+          "major": 2
+        },
+        "wire_id": "oulipoly.router-contract-index/v2"
+      },
+      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/router-contracts-v2.json",
+      "file": "router-contracts-v2.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    }
+  ]
+}

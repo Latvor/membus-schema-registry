@@ -1,0 +1,130 @@
+{
+  "type": "object",
+  "properties": {
+    "protocol": {
+      "const": "oulipoly.session-locate/v1"
+    },
+    "native_id": {
+      "type": "string"
+    },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Candidate"
+      }
+    },
+    "selected_copy_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "selection_status": {
+      "enum": [
+        "preferred",
+        "registry_current",
+        "unique",
+        "ambiguous",
+        "not_found",
+        "project_preferred",
+        "verified_prefix"
+      ]
+    }
+  },
+  "required": [
+    "protocol",
+    "native_id",
+    "candidates",
+    "selected_copy_id",
+    "selection_status"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "oulipoly.session-locate/v1",
+  "$defs": {
+    "Candidate": {
+      "type": "object",
+      "properties": {
+        "copy_id": {
+          "type": "string"
+        },
+        "native_id": {
+          "type": "string"
+        },
+        "storage_ref": {
+          "type": "string"
+        },
+        "native_file": {
+          "type": "string"
+        },
+        "mtime_unix_ms": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "preferred": {
+          "type": "boolean"
+        },
+        "selection_basis": {
+          "enum": [
+            "registry_verified",
+            "caller_preferred",
+            "unique",
+            "unselected",
+            "project_preferred",
+            "prefix_verified"
+          ]
+        },
+        "registry_current_copy": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "native_scope": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "prefix_of_copy_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "prefix_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "project_key": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "copy_id",
+        "native_id",
+        "storage_ref",
+        "native_file",
+        "mtime_unix_ms",
+        "preferred",
+        "selection_basis",
+        "registry_current_copy",
+        "native_scope",
+        "size_bytes",
+        "prefix_of_copy_id",
+        "prefix_bytes",
+        "project_key"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,1320 @@
+{
+  "type": "object",
+  "properties": {
+    "protocol": {
+      "const": "oulipoly.session-read/v1"
+    },
+    "native_id": {
+      "type": "string"
+    },
+    "copy_id": {
+      "type": "string"
+    },
+    "snapshot_revision": {
+      "type": "string"
+    },
+    "turns": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Turn"
+      }
+    },
+    "subagents": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Agent"
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Event"
+      }
+    },
+    "usage": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Usage"
+      }
+    },
+    "spend": {
+      "$ref": "#/$defs/Spend"
+    },
+    "cursor": {
+      "$ref": "#/$defs/Cursor"
+    },
+    "incomplete": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "byte_start": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "byte_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "native_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "file",
+        "byte_start",
+        "byte_count",
+        "native_ref"
+      ],
+      "additionalProperties": false
+    },
+    "coverage": {
+      "enum": [
+        "complete",
+        "tail_only",
+        "partial"
+      ]
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Warning"
+      }
+    },
+    "native_manifest_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "metadata_rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "native_row_kind": {
+            "type": "string"
+          },
+          "native_fields": {
+            "type": "object"
+          },
+          "source": {
+            "$ref": "#/$defs/Source"
+          }
+        },
+        "required": [
+          "id",
+          "native_row_kind",
+          "native_fields",
+          "source"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "agent_cursor": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "event_coverage": {
+      "enum": [
+        "complete",
+        "tail_only",
+        "partial",
+        "unknown"
+      ]
+    },
+    "diagnostics": {
+      "type": "object",
+      "properties": {
+        "native_bytes_read": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "metadata_stat_calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "revision_reused": {
+          "type": "boolean"
+        },
+        "native_buffer_peak_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "serialized_page_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "native_bytes_read",
+        "metadata_stat_calls",
+        "revision_reused",
+        "native_buffer_peak_bytes",
+        "serialized_page_bytes"
+      ],
+      "additionalProperties": false
+    },
+    "attempt_coverage": {
+      "enum": [
+        "complete",
+        "partial",
+        "unavailable"
+      ]
+    }
+  },
+  "required": [
+    "protocol",
+    "native_id",
+    "copy_id",
+    "snapshot_revision",
+    "turns",
+    "subagents",
+    "events",
+    "usage",
+    "spend",
+    "cursor",
+    "incomplete",
+    "coverage",
+    "warnings",
+    "native_manifest_ref",
+    "metadata_rows",
+    "agent_cursor",
+    "event_coverage",
+    "diagnostics",
+    "attempt_coverage"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "oulipoly.session-read/v1",
+  "$defs": {
+    "Source": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "copy_id": {
+          "type": "string"
+        },
+        "byte_start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "byte_end": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "row_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "native_uuid": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "timestamp_raw": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "timestamp_unix_ms": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "sidechain": {
+          "type": "boolean"
+        },
+        "agent_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "file",
+        "copy_id",
+        "byte_start",
+        "byte_end",
+        "row_index",
+        "native_uuid",
+        "timestamp_raw",
+        "timestamp_unix_ms",
+        "sidechain",
+        "agent_id"
+      ],
+      "additionalProperties": false
+    },
+    "Block": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "text",
+            "tool_call",
+            "tool_result",
+            "visible_reasoning",
+            "sealed_reasoning",
+            "unsupported"
+          ]
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tool_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tool_use_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "arguments": {},
+        "result": {},
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "native_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "Message": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "native_message_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "role": {
+          "enum": [
+            "user",
+            "assistant",
+            "system",
+            "unknown"
+          ]
+        },
+        "native_row_kind": {
+          "type": "string"
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Block"
+          }
+        },
+        "prompt_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "turn_origin": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "prompt_source": {},
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "effort": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "per_turn_effort": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "requested_model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "stop_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "refused_message_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "advisor_model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subtype": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "is_meta": {
+          "type": "boolean"
+        },
+        "turn_companion": {
+          "type": "boolean"
+        },
+        "retracted": {
+          "type": "boolean"
+        },
+        "native_fields": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "role",
+        "native_row_kind",
+        "blocks",
+        "source",
+        "native_message_id",
+        "prompt_id",
+        "turn_origin",
+        "prompt_source",
+        "model",
+        "effort",
+        "per_turn_effort",
+        "requested_model",
+        "stop_reason",
+        "refused_message_id",
+        "advisor_model",
+        "subtype",
+        "is_meta",
+        "turn_companion",
+        "retracted",
+        "native_fields"
+      ],
+      "additionalProperties": false
+    },
+    "Turn": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "open",
+            "completed",
+            "unknown"
+          ]
+        },
+        "boundary_known": {
+          "type": "boolean"
+        },
+        "prompt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Message"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "messages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Message"
+          }
+        },
+        "completion_evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Source"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "state",
+        "boundary_known",
+        "prompt",
+        "messages",
+        "completion_evidence"
+      ],
+      "additionalProperties": false
+    },
+    "Agent": {
+      "type": "object",
+      "properties": {
+        "agent_id": {
+          "type": "string"
+        },
+        "parent_agent_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "native_file": {
+          "type": "string"
+        },
+        "metadata_file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "agent_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tool_use_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "request_shape": {},
+        "spawn_depth": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "effort": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mtime_unix_ms": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "finished": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "last_state": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "file_path": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "pattern": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "words": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Source"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "enum": [
+                "tool_call",
+                "limit_stopped",
+                "words",
+                "empty",
+                "unknown"
+              ]
+            },
+            "tool_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "limit_text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "arguments_fallback": {},
+            "timestamp_raw": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "command",
+            "description",
+            "file_path",
+            "pattern",
+            "words",
+            "source",
+            "kind",
+            "tool_name",
+            "limit_text",
+            "arguments_fallback",
+            "timestamp_raw"
+          ],
+          "additionalProperties": false
+        },
+        "copy_id": {
+          "type": "string"
+        },
+        "messages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Message"
+          }
+        },
+        "coverage": {
+          "enum": [
+            "complete",
+            "tail_only",
+            "partial",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "agent_id",
+        "parent_agent_id",
+        "native_file",
+        "metadata_file",
+        "description",
+        "agent_type",
+        "tool_use_id",
+        "request_shape",
+        "spawn_depth",
+        "model",
+        "effort",
+        "mtime_unix_ms",
+        "finished",
+        "last_state",
+        "copy_id",
+        "messages",
+        "coverage"
+      ],
+      "additionalProperties": false
+    },
+    "Event": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "limit",
+            "ordinary_assistant",
+            "limit_release",
+            "model_fallback",
+            "safety_stop"
+          ]
+        },
+        "marker": {
+          "enum": [
+            "rate_limit",
+            "wrap_up",
+            null
+          ]
+        },
+        "window": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resets_at_unix_ms": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reset_source": {
+          "enum": [
+            "quotaLimits",
+            "text",
+            null
+          ]
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "uuid": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "timestamp": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "is_sidechain": {
+          "type": "boolean"
+        },
+        "agent_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "native_evidence": {
+          "type": "object",
+          "properties": {
+            "error": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "error"
+          ],
+          "additionalProperties": true
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "order_basis": {
+          "enum": [
+            "timestamp",
+            "file_order_only"
+          ]
+        },
+        "original_model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fallback_model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "refused_message_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "api_refusal_category": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "trigger": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "direction": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scope": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retracted_message_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "refused_user_message_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "marker",
+        "window",
+        "resets_at_unix_ms",
+        "reset_source",
+        "text",
+        "uuid",
+        "timestamp",
+        "is_sidechain",
+        "agent_id",
+        "native_evidence",
+        "source",
+        "order_basis",
+        "original_model",
+        "fallback_model",
+        "refused_message_id",
+        "api_refusal_category",
+        "trigger",
+        "direction",
+        "scope",
+        "retracted_message_ids",
+        "refused_user_message_id"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "limit"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "marker": {
+                "enum": [
+                  "rate_limit",
+                  "wrap_up"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "marker": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Usage": {
+      "type": "object",
+      "properties": {
+        "dedup_key": {
+          "type": "string"
+        },
+        "native_message_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scope": {
+          "enum": [
+            "main",
+            "subagent"
+          ]
+        },
+        "agent_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "speed": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tokens": {
+          "type": "object",
+          "properties": {
+            "input_tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "output_tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cache_read_input_tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cache_creation_input_tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cache_creation_5m_input_tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cache_creation_1h_input_tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "thinking_tokens": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "assistant_messages": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "dedup_certainty": {
+          "enum": [
+            "native_id",
+            "location_only"
+          ]
+        }
+      },
+      "required": [
+        "dedup_key",
+        "native_message_id",
+        "scope",
+        "agent_id",
+        "model",
+        "speed",
+        "tokens",
+        "assistant_messages",
+        "source",
+        "dedup_certainty"
+      ],
+      "additionalProperties": false
+    },
+    "Spend": {
+      "type": "object",
+      "properties": {
+        "main": {
+          "$ref": "#/$defs/SpendScope"
+        },
+        "subagents": {
+          "$ref": "#/$defs/SpendScope"
+        },
+        "total": {
+          "$ref": "#/$defs/SpendScope"
+        },
+        "attempt_delta": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "attempt_id": {
+                  "type": "string"
+                },
+                "main": {
+                  "$ref": "#/$defs/SpendScope"
+                },
+                "subagents": {
+                  "$ref": "#/$defs/SpendScope"
+                },
+                "total": {
+                  "$ref": "#/$defs/SpendScope"
+                },
+                "boundary_basis_ref": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "attempt_id",
+                "main",
+                "subagents",
+                "total",
+                "boundary_basis_ref"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "native_cost_states": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "total_cost_usd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "model_usage": {},
+              "source": {
+                "$ref": "#/$defs/Source"
+              }
+            },
+            "required": [
+              "source"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "main",
+        "subagents",
+        "total",
+        "attempt_delta",
+        "native_cost_states"
+      ],
+      "additionalProperties": false
+    },
+    "Cursor": {
+      "type": "object",
+      "properties": {
+        "copy_id": {
+          "type": "string"
+        },
+        "snapshot_revision": {
+          "type": "string"
+        },
+        "next_byte": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "file_identity": {
+          "type": "string"
+        },
+        "attempt_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "start_byte": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tail_only": {
+          "type": "boolean"
+        },
+        "direction": {
+          "enum": [
+            "forward",
+            "backward"
+          ]
+        },
+        "end_byte": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page_token": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "files": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "file_identity": {
+                "type": "string"
+              },
+              "next_byte": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "start_byte": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "snapshot_size": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "file_identity",
+              "next_byte",
+              "start_byte",
+              "snapshot_size"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "copy_id",
+        "snapshot_revision",
+        "next_byte",
+        "file_identity",
+        "attempt_id",
+        "start_byte",
+        "tail_only",
+        "direction",
+        "end_byte",
+        "page_token",
+        "files"
+      ],
+      "additionalProperties": false
+    },
+    "SpendScope": {
+      "type": "object",
+      "properties": {
+        "tokens": {
+          "type": "object",
+          "properties": {
+            "input_tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "output_tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cache_read_input_tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cache_creation_input_tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cache_creation_5m_input_tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cache_creation_1h_input_tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "thinking_tokens": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "coverage": {
+          "enum": [
+            "complete",
+            "tail_only",
+            "partial",
+            "unknown"
+          ]
+        },
+        "message_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pricing": {
+          "type": "object",
+          "properties": {
+            "owner": {
+              "type": "string"
+            },
+            "basis_ref": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "known": {
+              "type": "boolean"
+            },
+            "currency": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "amount": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "estimate": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "owner",
+            "known",
+            "amount",
+            "estimate"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "tokens",
+        "coverage",
+        "message_count",
+        "pricing"
+      ],
+      "additionalProperties": false
+    },
+    "Warning": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "unknown_timestamp",
+            "unknown_row",
+            "malformed_json",
+            "oversized_row",
+            "coverage_gap",
+            "missing_id",
+            "rewrite",
+            "other"
+          ]
+        },
+        "file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "byte_start": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "byte_end": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "file",
+        "byte_start",
+        "byte_end",
+        "message"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$comment": "Proposed read-only decoder output. Normative semantic rules and witness mapping: docs/SESSION_READ_CONTRACT.md. Unknown timestamps and absent native IDs remain unknown; native references are local ignored artifacts."
+}

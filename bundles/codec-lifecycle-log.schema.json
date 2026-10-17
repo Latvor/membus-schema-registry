@@ -1,0 +1,88 @@
+{
+  "type": "object",
+  "properties": {
+    "protocol": {
+      "const": "oulipoly.codec-lifecycle-log/v1"
+    },
+    "time_unix_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "client_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "session_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mode": {
+      "enum": [
+        "headless",
+        "interactive"
+      ]
+    },
+    "operation": {
+      "enum": [
+        "new",
+        "resume"
+      ]
+    },
+    "pid": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "creation_time": {
+      "type": "string",
+      "minLength": 1
+    },
+    "host_codec": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event": {
+      "enum": [
+        "attempted",
+        "spawned",
+        "accepted",
+        "exited",
+        "failed",
+        "unknown"
+      ]
+    },
+    "exit_code": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "duration_ms": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "protocol",
+    "time_unix_ms",
+    "client_id",
+    "request_id",
+    "mode",
+    "operation",
+    "event",
+    "source"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "oulipoly.codec-lifecycle-log/v1"
+}

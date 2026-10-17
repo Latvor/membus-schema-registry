@@ -1,0 +1,575 @@
+{
+  "type": "object",
+  "properties": {
+    "protocol": {
+      "const": "oulipoly.router-assessment/v1"
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "time_unix_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "client_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "config_revision": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "alias": {
+      "type": "string",
+      "minLength": 1
+    },
+    "resolved_model": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "effort": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "model_pool": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "candidate_codecs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "codec": {
+            "type": "string",
+            "minLength": 1
+          },
+          "quota_domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "eligible": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "capability_basis_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "codec",
+          "quota_domain",
+          "eligible",
+          "reason",
+          "capability_basis_ref"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "outcome": {
+      "enum": [
+        "selected",
+        "waiting",
+        "refused",
+        "unknown"
+      ]
+    },
+    "codec": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "account_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "quota_snapshot": {
+      "type": "object",
+      "properties": {
+        "basis_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "observed_at_unix_ms": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "status": {
+          "enum": [
+            "known",
+            "unknown",
+            "partial",
+            "stale"
+          ]
+        },
+        "chosen_account_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "next_open_unix_ms": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "readings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "account_ref": {
+                "type": "string",
+                "minLength": 1
+              },
+              "coverage": {
+                "enum": [
+                  "known",
+                  "unknown",
+                  "partial",
+                  "stale"
+                ]
+              },
+              "windows": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "window_id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "used_percent": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "limited": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "resets_at_unix_ms": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "coverage": {
+                      "enum": [
+                        "known",
+                        "unknown",
+                        "partial",
+                        "stale"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "window_id",
+                    "used_percent",
+                    "limited",
+                    "resets_at_unix_ms",
+                    "coverage"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "account_ref",
+              "coverage",
+              "windows"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "basis_ref",
+        "observed_at_unix_ms",
+        "status",
+        "chosen_account_ref",
+        "reason",
+        "next_open_unix_ms",
+        "readings"
+      ],
+      "additionalProperties": false
+    },
+    "session_table": {
+      "type": "object",
+      "properties": {
+        "basis_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "observed_at_unix_ms": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "coverage": {
+          "enum": [
+            "known",
+            "unknown",
+            "partial",
+            "stale"
+          ]
+        },
+        "live_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "pending_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "required": [
+        "basis_ref",
+        "observed_at_unix_ms",
+        "coverage",
+        "live_count",
+        "pending_count"
+      ],
+      "additionalProperties": false
+    },
+    "lease": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "held",
+            "absent",
+            "blocked",
+            "unknown",
+            "not_required"
+          ]
+        },
+        "resource": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "owner": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pid": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "creation_time": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fence": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "token_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "basis_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "resource",
+        "owner",
+        "pid",
+        "creation_time",
+        "fence",
+        "token_ref",
+        "basis_ref"
+      ],
+      "additionalProperties": false
+    },
+    "unknowns": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "fallback": {
+      "type": "object",
+      "properties": {
+        "used": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "basis_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "from_codec": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "to_codec": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "used",
+        "reason",
+        "basis_ref",
+        "from_codec",
+        "to_codec"
+      ],
+      "additionalProperties": false
+    },
+    "route_request_protocol": {
+      "const": "oulipoly.route-request/v2"
+    },
+    "route_policy_protocol": {
+      "const": "oulipoly.route-policy/v1"
+    },
+    "applied_policy": {
+      "$ref": "#/$defs/Policy"
+    },
+    "operation": {
+      "enum": [
+        "new",
+        "resume"
+      ]
+    },
+    "quota_domain": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "protocol",
+    "event_id",
+    "time_unix_ms",
+    "client_id",
+    "request_id",
+    "config_revision",
+    "alias",
+    "resolved_model",
+    "effort",
+    "model_pool",
+    "candidate_codecs",
+    "outcome",
+    "codec",
+    "account_ref",
+    "reason",
+    "quota_snapshot",
+    "session_table",
+    "lease",
+    "unknowns",
+    "fallback",
+    "route_request_protocol",
+    "route_policy_protocol",
+    "applied_policy",
+    "operation",
+    "quota_domain"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "oulipoly.router-assessment/v1",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "selected"
+          }
+        },
+        "required": [
+          "outcome"
+        ]
+      },
+      "then": {
+        "properties": {
+          "codec": {
+            "type": "string",
+            "minLength": 1
+          },
+          "account_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "resolved_model": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effort": {
+            "type": "string",
+            "minLength": 1
+          },
+          "quota_snapshot": {
+            "properties": {
+              "chosen_account_ref": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "quota_domain": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "codec": {
+            "type": "null"
+          },
+          "account_ref": {
+            "type": "null"
+          },
+          "quota_snapshot": {
+            "properties": {
+              "chosen_account_ref": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$comment": "Diagnostic assessment event, independent of success-only router-decision-log/v1. Null outcomes never fabricate a codec or identity. Snapshot references and numeric evidence only; no credentials or transcript prose.",
+  "$defs": {
+    "Policy": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": "oulipoly.route-policy/v1"
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requester": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expected_duration_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "default": null
+        },
+        "exclusions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true,
+          "default": []
+        },
+        "deadline_unix_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "default": null
+        }
+      },
+      "required": [
+        "protocol",
+        "kind",
+        "requester"
+      ],
+      "additionalProperties": false,
+      "$comment": "Caller policy is forwarded to quota, which owns eligibility, identity resolution and selection. Deadline is latest route admission time; no inferred cancellation of an accepted native process. No pool or prefer override."
+    }
+  }
+}

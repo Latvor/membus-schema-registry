@@ -1,0 +1,218 @@
+{
+  "type": "object",
+  "properties": {
+    "protocol": {
+      "const": "oulipoly.integration-config/v1"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "default_alias": {
+      "type": "string",
+      "minLength": 1
+    },
+    "aliases": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Alias"
+      }
+    },
+    "models": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Model"
+      }
+    },
+    "codecs": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Codec"
+      }
+    },
+    "accounts": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Account"
+      }
+    },
+    "presentation": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Presentation"
+      }
+    }
+  },
+  "required": [
+    "protocol",
+    "revision",
+    "default_alias",
+    "aliases",
+    "models",
+    "codecs",
+    "accounts"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "oulipoly.integration-config/v1",
+  "$defs": {
+    "Alias": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "effort": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "model",
+        "effort"
+      ],
+      "additionalProperties": false
+    },
+    "Model": {
+      "type": "object",
+      "properties": {
+        "creator": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pool": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "creator",
+        "pool"
+      ],
+      "additionalProperties": false
+    },
+    "Account": {
+      "type": "object",
+      "properties": {
+        "profile_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "harness_kind": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "profile_ref",
+        "harness_kind"
+      ],
+      "additionalProperties": false
+    },
+    "Codec": {
+      "type": "object",
+      "properties": {
+        "implementation_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "endpoint_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "harness_kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "accounts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "modes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "headless",
+              "interactive"
+            ]
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "capabilities": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "launch",
+              "delivery",
+              "identity",
+              "usage_limits",
+              "spend",
+              "session",
+              "stream",
+              "configuration",
+              "viewer"
+            ]
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "wildcard_wrapper": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "implementation_ref",
+        "harness_kind",
+        "accounts",
+        "models",
+        "modes",
+        "capabilities"
+      ],
+      "additionalProperties": false
+    },
+    "Presentation": {
+      "type": "object",
+      "properties": {
+        "layout": {
+          "type": "string",
+          "minLength": 1
+        },
+        "initial_alias": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "$comment": "Cross-reference, support, negotiated-version, account/profile and wrapper-cycle invariants require the semantic validator in PLAN section 7. This is a proposal, not a depguard-cleared implementation."
+}

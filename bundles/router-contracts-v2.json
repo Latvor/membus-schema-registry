@@ -1,0 +1,28 @@
+{
+  "protocol": "oulipoly.router-contract-index/v2",
+  "schemas": [
+    "configuration-v2.schema.json",
+    "route-request-v2.schema.json",
+    "route-policy-v1.schema.json",
+    "router-assessment-v1.schema.json",
+    "router-decision-log.schema.json",
+    "codec-lifecycle-log.schema.json"
+  ],
+  "invariants": [
+    "resume requires session_id and underlying_alias",
+    "base alias pools cannot include wrappers",
+    "wrapper forwards underlying_alias with requested_wrapper omitted",
+    "nonempty route_trace or wrapper forwarding resolves base only and ignores presentation host for wrapper selection",
+    "registry host selection applies presentation wrapper only on outermost request; preserve presentation_host separately from base_codec",
+    "trace repeats or exceeding max_hops refuses before launch",
+    "logs and spool correlate stable client_id plus request_id; spool name is SHA256 of unambiguous length-prefixed identifiers",
+    "exit/duration source must be central registry PID+creation time event",
+    "creation_time is registry canonical opaque process-start token unchanged",
+    "optional or unknown log facts are omitted or null, never invented",
+    "integration-config/v2 contains no account/profile field",
+    "quota chooses dynamically with no pool and no prefer",
+    "unsupported versions refuse visibly; v1 schemas retained unchanged",
+    "router assessment selected requires codec/account; waiting/refused/unknown use null selections",
+    "existing live sessions do not rebalance on new route decisions"
+  ]
+}

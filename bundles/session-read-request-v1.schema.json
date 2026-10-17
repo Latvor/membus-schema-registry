@@ -1,0 +1,280 @@
+{
+  "type": "object",
+  "properties": {
+    "protocol": {
+      "const": "oulipoly.session-read-request/v1"
+    },
+    "native_id": {
+      "type": "string"
+    },
+    "copy_id": {
+      "type": "string"
+    },
+    "cursor": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Cursor"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "include_open_turn": {
+      "type": "boolean",
+      "default": true
+    },
+    "cold_tail_bytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4194304,
+      "default": 4194304
+    },
+    "page_bytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 131072,
+      "default": 131072
+    },
+    "max_agents": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 8,
+      "maximum": 2000
+    },
+    "attempt_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "view": {
+      "enum": [
+        "last_turn",
+        "history",
+        "incremental",
+        "attempt"
+      ],
+      "default": "last_turn"
+    },
+    "direction": {
+      "enum": [
+        "forward",
+        "backward"
+      ],
+      "default": "backward"
+    },
+    "agent_cursor": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "agent_tail_bytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1048576,
+      "default": 1048576
+    },
+    "attempt_boundary": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "attempt_id": {
+              "type": "string"
+            },
+            "basis_ref": {
+              "type": "string"
+            },
+            "file_start_offsets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "copy_id": {
+                    "type": "string"
+                  },
+                  "file": {
+                    "type": "string"
+                  },
+                  "byte_start": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "copy_id",
+                  "file",
+                  "byte_start"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "launch_model": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "attempt_id",
+            "basis_ref",
+            "file_start_offsets",
+            "launch_model"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "refresh": {
+      "type": "boolean",
+      "default": false
+    },
+    "agent_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "protocol",
+    "native_id",
+    "copy_id"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "oulipoly.session-read-request/v1",
+  "$defs": {
+    "Cursor": {
+      "type": "object",
+      "properties": {
+        "copy_id": {
+          "type": "string"
+        },
+        "snapshot_revision": {
+          "type": "string"
+        },
+        "next_byte": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "file_identity": {
+          "type": "string"
+        },
+        "attempt_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "start_byte": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tail_only": {
+          "type": "boolean"
+        },
+        "direction": {
+          "enum": [
+            "forward",
+            "backward"
+          ]
+        },
+        "end_byte": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page_token": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "files": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "file_identity": {
+                "type": "string"
+              },
+              "next_byte": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "start_byte": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "snapshot_size": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "file_identity",
+              "next_byte",
+              "start_byte",
+              "snapshot_size"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "copy_id",
+        "snapshot_revision",
+        "next_byte",
+        "file_identity",
+        "attempt_id",
+        "start_byte",
+        "tail_only",
+        "direction",
+        "end_byte",
+        "page_token",
+        "files"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$comment": "Defaults are API semantics applied before validation; JSON Schema default is annotation. Omitted cursor/agent_cursor/attempt_boundary default null. last_turn returns newest turn fragment first; continuation cursors retrieve remaining bounded fragments.",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "view": {
+            "const": "attempt"
+          }
+        },
+        "required": [
+          "view"
+        ]
+      },
+      "then": {
+        "required": [
+          "attempt_boundary"
+        ],
+        "properties": {
+          "attempt_boundary": {
+            "type": "object",
+            "required": [
+              "launch_model"
+            ],
+            "properties": {
+              "launch_model": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

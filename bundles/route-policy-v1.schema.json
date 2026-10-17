@@ -1,0 +1,50 @@
+{
+  "type": "object",
+  "properties": {
+    "protocol": {
+      "const": "oulipoly.route-policy/v1"
+    },
+    "kind": {
+      "type": "string",
+      "minLength": 1
+    },
+    "requester": {
+      "type": "string",
+      "minLength": 1
+    },
+    "expected_duration_ms": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "default": null
+    },
+    "exclusions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true,
+      "default": []
+    },
+    "deadline_unix_ms": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "default": null
+    }
+  },
+  "required": [
+    "protocol",
+    "kind",
+    "requester"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "oulipoly.route-policy/v1",
+  "$comment": "Caller policy is forwarded to quota, which owns eligibility, identity resolution and selection. Deadline is latest route admission time; no inferred cancellation of an accepted native process. No pool or prefer override."
+}

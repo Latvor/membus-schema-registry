@@ -2,4 +2,43 @@
 
 Immutable schema and protocol documents plus negotiation library and CLI over membus keys
 
-Design-only contribution; no runtime/tool implementation exists. Purpose and evidence account: D:/projects/oulipoly/trunk/research/87_operations_representation/claude6-eco/ledger.json, frontier F-E6-15. Plans and dispositions are in docs/. Repository layout: D:/projects/membus-schema-registry/{trunk,worktrees}. Act e4 evidence: D:/projects/oulipoly/trunk/research/87_operations_representation/claude6-eco/runs/e4/act-work/F-E6-15.
+Rust library and `schema` CLI implementing the bounded core described in
+[the owning contract](docs/PLAN.md). There is no resident registry process.
+
+`Bundle::load` verifies a release manifest and exact SHA-256 document bytes once.
+`negotiate` selects the highest common exact family/wire-ID/version/digest within
+the requested major and minor range. Required capabilities must be implemented
+by both offers; missing optional capabilities are returned as absent. Loading a
+document never advertises implementation support. `SelectedContext` retains the
+complete identity after carrier headers are removed. Carrier bootstrap parsing
+and decoder dispatch remain with the caller.
+
+Known loaded triples negotiate entirely in RAM, including during store outage.
+Default results report `freshness: bundle` and `retirement_status: unknown`.
+`Registry::negotiate_live` explicitly checks catalogue state; unavailable or
+warming storage refuses that mode. There is no background revocation polling.
+
+`Registry` publishes immutable leaves, reconciles leaf-before-catalogue
+interruption, maintains a bounded catalogue by flush CAS, resolves exact leaves,
+lists compatible candidates, and retires catalogue entries without deleting
+documents. The adapter uses the shared membus SDK pinned in Cargo.lock; it
+contains no private KV framing or store implementation. The SDK candidate's
+delivery and real harness/request caller adoption are separate obligations.
+
+See [usage and boundaries](docs/IMPLEMENTATION.md). Build with
+`cargo build --offline --locked`; run ordinary controls with
+`cargo test --offline --locked`. Dependencies must already be available locally.
+Native fixture qualification is explicit:
+
+```powershell
+$env:SCHEMA_TEST_MEMBUS = '<frozen shared-SDK resident executable>'
+$env:SCHEMA_TEST_ROOT = '<owned qualification scratch directory>'
+cargo test --offline --locked --test native -- --ignored --nocapture
+```
+
+That test starts and reaps only its own unique named-pipe resident on fresh state.
+It exercises conflicting and concurrent publication, lost-reply retry,
+stop/restart reconciliation, retirement and negotiation with the server stopped.
+Run it under the existing finite process-ownership runner and resource queue.
+Temporary fixture state and raw output belong in ignored `var/` or the supplied
+qualification scratch directory. No installed endpoint or default is changed.

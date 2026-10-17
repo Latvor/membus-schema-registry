@@ -1,0 +1,414 @@
+use membus::client::{Ack, CommittedValue, Deadline, Refusal};
+use schema_registry::{registry::*, *};
+use std::{
+    collections::BTreeMap,
+    time::{Duration, Instant},
+};
+fn d() -> Deadline {
+    Deadline {
+        unix_ms: membus::now_ms() + 2000,
+        local: Instant::now() + Duration::from_secs(2),
+    }
+}
+fn doc(minor: u32, bytes: &[u8]) -> Document {
+    Document {
+        identity: Identity {
+            family: "test.family".into(),
+            wire_id: "test.wire/1".into(),
+            version: Version { major: 1, minor },
+            sha256: digest(bytes),
+        },
+        content_kind: "opaque".into(),
+        publisher_claim: "test".into(),
+        source_ref: "fixture".into(),
+        bytes: bytes.into(),
+    }
+}
+fn offer(doc: &Document) -> Offer {
+    Offer {
+        identity: doc.identity.clone(),
+        capabilities: Default::default(),
+        max_frame: 4096,
+    }
+}
+fn requirement() -> Requirement {
+    Requirement {
+        family: "test.family".into(),
+        major: 1,
+        min_minor: 0,
+        max_minor: 9,
+        required: true,
+        optional_capabilities: Default::default(),
+        capabilities: Default::default(),
+    }
+}
+fn policy() -> PublicationPolicy {
+    PublicationPolicy::ReleasePinnedNonexpiring {
+        kv_definition_sha256: digest(include_bytes!("../bundles/kv1.md")),
+    }
+}
+#[derive(Default)]
+struct Memory {
+    values: BTreeMap<String, CommittedValue>,
+    rev: u64,
+    writes: usize,
+    fail_catalogue: bool,
+}
+impl Store for Memory {
+    fn get(&mut self, k: &str, _: Deadline) -> Result<Option<CommittedValue>> {
+        Ok(self.values.get(k).cloned())
+    }
+    fn cas(&mut self, k: &str, expected: u64, bytes: &[u8], _: &str, _: Deadline) -> Result<u64> {
+        if k.starts_with("catalog/") && self.fail_catalogue {
+            return Err(Error::RegistryUnavailable);
+        }
+        if self.values.get(k).map_or(0, |v| v.version) != expected {
+            return Err(Error::Store(membus::client::Error::Refused(Refusal {
+                code: 12,
+                name: "conflict".into(),
+                transient: false,
+            })));
+        }
+        self.rev += 1;
+        self.writes += 1;
+        self.values.insert(
+            k.into(),
+            CommittedValue {
+                version: self.rev,
+                ack: Ack::Flush,
+                bytes: bytes.into(),
+            },
+        );
+        Ok(self.rev)
+    }
+}
+#[test]
+fn sha256_known_answers() {
+    assert_eq!(
+        digest(b""),
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    );
+    assert_eq!(
+        digest(b"abc"),
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+}
+
+#[test]
+fn optional_capability_is_absent_and_required_capability_is_named() {
+    let a = doc(0, b"a");
+    let b = Bundle::from_documents([a.clone()]).unwrap();
+    let mut r = requirement();
+    r.optional_capabilities.insert("future".into());
+    assert_eq!(
+        negotiate(&b, &[offer(&a)], &[offer(&a)], &[r.clone()])
+            .unwrap()
+            .absent,
+        ["future"]
+    );
+    r.capabilities.insert("deadline".into());
+    assert!(
+        matches!(negotiate(&b,&[offer(&a)],&[offer(&a)],&[r]),Err(Error::RequiredAbsent(name)) if name=="deadline")
+    );
+}
+
+#[test]
+fn bundle_verifies_once_and_tampered_release_refuses_reload() {
+    use std::{
+        fs,
+        path::PathBuf,
+        time::{SystemTime, UNIX_EPOCH},
+    };
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("var/bundle-tests")
+        .join(
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+                .to_string(),
+        );
+    fs::create_dir_all(&root).unwrap();
+    let a = doc(0, b"original\n");
+    let manifest = Manifest {
+        protocol: PROTOCOL.into(),
+        entries: vec![BundleEntry {
+            identity: a.identity.clone(),
+            file: "document".into(),
+            content_kind: a.content_kind.clone(),
+            source_ref: a.source_ref.clone(),
+            publisher_claim: a.publisher_claim.clone(),
+        }],
+    };
+    fs::write(
+        root.join("manifest.json"),
+        serde_json::to_vec(&manifest).unwrap(),
+    )
+    .unwrap();
+    fs::write(root.join("document"), &a.bytes).unwrap();
+    let loaded = Bundle::load(&root).unwrap();
+    fs::write(root.join("document"), b"tampered").unwrap();
+    assert!(matches!(Bundle::load(&root), Err(Error::DigestMismatch)));
+    fs::rename(root.join("document"), root.join("removed-document")).unwrap();
+    negotiate(&loaded, &[offer(&a)], &[offer(&a)], &[requirement()]).unwrap();
+}
+#[test]
+fn highest_exact_context_and_capability_intersection() {
+    let a = doc(0, b"a");
+    let b = doc(1, b"b");
+    let bundle = Bundle::from_documents([a.clone(), b.clone()]).unwrap();
+    let mut high = offer(&b);
+    high.capabilities.insert("deadline".into());
+    let mut peer = high.clone();
+    peer.max_frame = 1024;
+    peer.capabilities.insert("optional".into());
+    let r = negotiate(
+        &bundle,
+        &[offer(&a), high],
+        &[offer(&a), peer],
+        &[requirement()],
+    )
+    .unwrap();
+    let chosen = &r.selected[0];
+    assert_eq!(chosen.identity, b.identity);
+    assert_eq!(chosen.max_frame, 1024);
+    assert_eq!(chosen.retirement_status, "unknown");
+    chosen.validate_dispatch(&b.identity).unwrap();
+    assert!(chosen.validate_dispatch(&a.identity).is_err());
+    assert_eq!(chosen.capabilities.len(), 1);
+}
+#[test]
+fn digest_and_wire_conflicts_refuse_before_decode() {
+    let a = doc(0, b"a");
+    let b = doc(0, b"b");
+    let bundle = Bundle::from_documents([a.clone()]).unwrap();
+    assert!(matches!(
+        negotiate(&bundle, &[offer(&a)], &[offer(&b)], &[requirement()]),
+        Err(Error::DigestMismatch)
+    ));
+    let mut wrong = a.clone();
+    wrong.identity.wire_id = "other/1".into();
+    assert!(matches!(
+        negotiate(&bundle, &[offer(&a)], &[offer(&wrong)], &[requirement()]),
+        Err(Error::DigestMismatch)
+    ));
+}
+#[test]
+fn optional_absent_required_named_and_major_cannot_downgrade() {
+    let a = doc(0, b"a");
+    let bundle = Bundle::from_documents([a.clone()]).unwrap();
+    let mut r = requirement();
+    r.required = false;
+    assert_eq!(
+        negotiate(&bundle, &[], &[], &[r.clone()]).unwrap().absent,
+        ["test.family"]
+    );
+    r.required = true;
+    assert!(
+        matches!(negotiate(&bundle,&[],&[],&[r.clone()]),Err(Error::UnsupportedProtocol{family,..}) if family=="test.family")
+    );
+    r.major = 2;
+    assert!(matches!(
+        negotiate(&bundle, &[offer(&a)], &[offer(&a)], &[r.clone()]),
+        Err(Error::UnsupportedProtocol { .. })
+    ));
+    r.major = 1;
+    r.capabilities.insert("deadline".into());
+    assert!(matches!(
+        negotiate(&bundle, &[offer(&a)], &[offer(&a)], &[r]),
+        Err(Error::RequiredAbsent(_))
+    ));
+}
+#[test]
+fn unknown_matching_definition_requires_registry() {
+    let a = doc(0, b"a");
+    assert!(matches!(
+        negotiate(
+            &Bundle::default(),
+            &[offer(&a)],
+            &[offer(&a)],
+            &[requirement()]
+        ),
+        Err(Error::RegistryUnavailable)
+    ));
+}
+#[test]
+fn release_bundle_pins_fifteen_exact_definitions_without_advertising() {
+    let b = Bundle::load(std::path::Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/bundles"
+    )))
+    .unwrap();
+    assert_eq!(b.identities().count(), 15);
+    assert!(!b.identities().any(|i| i.family == "membus.request-ack"));
+    assert!(negotiate(&b, &[], &[], &[]).unwrap().selected.is_empty());
+    for i in b.identities() {
+        assert_eq!(digest(&b.resolve(i).unwrap().bytes), i.sha256);
+    }
+}
+#[test]
+fn utf8_name_key_and_document_limits() {
+    assert!(matches!(
+        document_key(&"é".repeat(201), Version { major: 1, minor: 0 }),
+        Err(Error::NameTooLarge)
+    ));
+    assert!(
+        document_key(
+            &"a".repeat(400),
+            Version {
+                major: u32::MAX,
+                minor: u32::MAX
+            }
+        )
+        .unwrap()
+        .len()
+            <= 1024
+    );
+    assert_ne!(
+        catalogue_key("a/b").unwrap(),
+        catalogue_key("a%2fb").unwrap()
+    );
+    assert!(matches!(
+        doc(0, &vec![7; MAX_DOCUMENT + 1]).validate(),
+        Err(Error::DocumentTooLarge)
+    ));
+}
+#[test]
+fn leaf_before_catalogue_reconciles_without_second_leaf_write() {
+    let a = doc(0, b"bytes\n");
+    let mut r = Registry {
+        store: Memory {
+            fail_catalogue: true,
+            ..Default::default()
+        },
+    };
+    assert!(r.publish(&a, 0, "first", &policy(), d()).is_err());
+    assert_eq!(r.store.writes, 1);
+    assert_eq!(
+        r.resolve(
+            &a.identity.family,
+            a.identity.version,
+            Some(&a.identity.sha256),
+            d()
+        )
+        .unwrap()
+        .document,
+        a
+    );
+    r.store.fail_catalogue = false;
+    let p = r.publish(&a, 0, "repair", &policy(), d()).unwrap();
+    assert_eq!(r.store.writes, 2);
+    r.publish(&a, p.catalogue_revision, "duplicate", &policy(), d())
+        .unwrap();
+    assert_eq!(r.store.writes, 2);
+}
+#[test]
+fn changed_bytes_conflict_and_digest_mismatch_on_remote_corruption() {
+    let a = doc(0, b"a");
+    let mut r = Registry {
+        store: Memory::default(),
+    };
+    let p = r.publish(&a, 0, "a", &policy(), d()).unwrap();
+    assert!(matches!(
+        r.publish(&doc(0, b"b"), p.catalogue_revision, "b", &policy(), d()),
+        Err(Error::ImmutableConflict)
+    ));
+    let k = document_key(&a.identity.family, a.identity.version).unwrap();
+    let mut corrupt = a.clone();
+    corrupt.bytes = b"changed".to_vec();
+    r.store.values.get_mut(&k).unwrap().bytes = serde_json::to_vec(&corrupt).unwrap();
+    assert!(matches!(
+        r.resolve(&a.identity.family, a.identity.version, None, d()),
+        Err(Error::DigestMismatch)
+    ));
+}
+#[test]
+fn retirement_excludes_discovery_and_live_but_keeps_historical_bundle() {
+    let a = doc(0, b"a");
+    let b = Bundle::from_documents([a.clone()]).unwrap();
+    let mut r = Registry {
+        store: Memory::default(),
+    };
+    let p = r.publish(&a, 0, "a", &policy(), d()).unwrap();
+    r.retire(
+        &a.identity,
+        p.catalogue_revision,
+        "old",
+        "retire",
+        &policy(),
+        d(),
+    )
+    .unwrap();
+    assert!(r
+        .compatible_range("test.family", 1, 0, 9, d())
+        .unwrap()
+        .is_empty());
+    r.resolve("test.family", a.identity.version, None, d())
+        .unwrap();
+    assert_eq!(
+        negotiate(&b, &[offer(&a)], &[offer(&a)], &[requirement()])
+            .unwrap()
+            .selected[0]
+            .retirement_status,
+        "unknown"
+    );
+    assert!(r
+        .negotiate_live(&b, &[offer(&a)], &[offer(&a)], &[requirement()], d())
+        .is_err());
+}
+#[test]
+fn catalogue_bound_policy_and_revision_refuse_before_leaf_effect() {
+    let a = doc(0, b"a");
+    let mut r = Registry {
+        store: Memory::default(),
+    };
+    assert!(matches!(
+        r.publish(&a, 0, "a", &PublicationPolicy::LifecyclePolicyUnknown, d()),
+        Err(Error::RetentionPolicyUnknown)
+    ));
+    assert!(matches!(
+        r.publish(&a, 42, "a", &policy(), d()),
+        Err(Error::CatalogueConflict { .. })
+    ));
+    assert_eq!(r.store.writes, 0);
+    let c = Catalogue {
+        catalogue_revision: 1,
+        versions: (0..128)
+            .map(|i| CatalogueEntry {
+                identity: doc(i, b"a").identity,
+                retired: false,
+                reason: None,
+                compatibility_refs: vec![],
+            })
+            .collect(),
+    };
+    let k = catalogue_key("test.family").unwrap();
+    r.store.values.insert(
+        k,
+        CommittedValue {
+            version: 1,
+            ack: Ack::Flush,
+            bytes: serde_json::to_vec(&c).unwrap(),
+        },
+    );
+    assert!(matches!(
+        r.publish(&doc(128, b"a"), 1, "a", &policy(), d()),
+        Err(Error::CatalogueFull)
+    ));
+    assert_eq!(r.store.writes, 0);
+}
+#[test]
+fn catalogue_missing_and_mismatched_leaves_never_become_candidates() {
+    let a = doc(0, b"a");
+    let mut r = Registry {
+        store: Memory::default(),
+    };
+    r.publish(&a, 0, "a", &policy(), d()).unwrap();
+    r.store
+        .values
+        .remove(&document_key("test.family", a.identity.version).unwrap());
+    assert!(matches!(
+        r.compatible_range("test.family", 1, 0, 9, d()),
+        Err(Error::DocumentUnavailable)
+    ));
+}

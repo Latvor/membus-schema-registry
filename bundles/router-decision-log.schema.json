@@ -1,0 +1,69 @@
+{
+  "type": "object",
+  "properties": {
+    "protocol": {
+      "const": "oulipoly.router-decision-log/v1"
+    },
+    "time_unix_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "client_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "alias": {
+      "type": "string",
+      "minLength": 1
+    },
+    "resolved_model": {
+      "type": "string",
+      "minLength": 1
+    },
+    "effort": {
+      "type": "string",
+      "minLength": 1
+    },
+    "pool": {
+      "type": "string",
+      "minLength": 1
+    },
+    "codec": {
+      "type": "string",
+      "minLength": 1
+    },
+    "account_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "config_revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "protocol",
+    "time_unix_ms",
+    "client_id",
+    "request_id",
+    "alias",
+    "resolved_model",
+    "effort",
+    "pool",
+    "codec",
+    "account_ref",
+    "config_revision",
+    "reason"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "oulipoly.router-decision-log/v1"
+}
