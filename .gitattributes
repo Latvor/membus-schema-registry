@@ -1,0 +1,2 @@
+# Definition pins cover exact bytes, including newlines, on every checkout.
+bundles/* -text
