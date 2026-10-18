@@ -1,4 +1,4 @@
-//! Immutable definitions and exact-identity negotiation. See docs/PLAN.md.
+//! Immutable definitions and exact-identity negotiation. See docs/IMPLEMENTATION.md.
 pub mod registry;
 pub mod sdk;
 

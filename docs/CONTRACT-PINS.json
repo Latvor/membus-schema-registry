@@ -1,18 +1,56 @@
 {
   "protocol": "membus.schema-registry/1",
-  "meaning": "Existing governing design and dispositions frozen as exact Git blob bytes; no new protocol definition or capability advertisement",
+  "meaning": "Exact Git-blob provenance of the built source and release inputs; documentation only, not a runtime offer, published document or adoption claim",
   "major": 1,
   "minor": 0,
   "contracts": [
     {
-      "bytes": 19738,
-      "source_ref": "acd3682ae7c847799d6584aecc797a45891bf8a7:docs/PLAN.md",
-      "sha256": "6a63e067992b11d873dcbafeea4673eb002f323e836eca063d4a3e9506bccdfd"
+      "role": "Built identity types, bundle loader, local selection, result envelope and scoped absences",
+      "bytes": 16915,
+      "source_ref": "ecd6ae7fe4c85c268742e948f6625ac89b7eb5d0:src/lib.rs",
+      "sha256": "eb4037470759de276864307aa17a0f73db9fa99615cf96190c9639d634869f0f"
     },
     {
-      "bytes": 3894,
-      "source_ref": "acd3682ae7c847799d6584aecc797a45891bf8a7:docs/REVIEW-DISPOSITION.md",
-      "sha256": "e9584fa388ffd26cb7a11a47679b304280262de2edc5e4db53f219eb7a8fa039"
+      "role": "Built storage keys, publication, exact resolution, catalogue CAS, retirement and live selection",
+      "bytes": 16161,
+      "source_ref": "ecd6ae7fe4c85c268742e948f6625ac89b7eb5d0:src/registry.rs",
+      "sha256": "18c7a2bed5df54a31fdd6145cd4d906dbf9e510ca3747c6f85eb5937f84edf11"
+    },
+    {
+      "role": "Built adapter over the shared membus client, including retained uncertain Attempt",
+      "bytes": 4982,
+      "source_ref": "ecd6ae7fe4c85c268742e948f6625ac89b7eb5d0:src/sdk.rs",
+      "sha256": "c109a2cedd585815ad67ed8ac6506601b425fd8ede241aa9186f271eb91d81f7"
+    },
+    {
+      "role": "Built explicit CLI options and result/error projections",
+      "bytes": 10511,
+      "source_ref": "ecd6ae7fe4c85c268742e948f6625ac89b7eb5d0:src/main.rs",
+      "sha256": "7d583a84056bddb726d8efea0a46acca59b3cd093164aed35bd2e93edc8103b1"
+    },
+    {
+      "role": "Declared shared SDK revision and exact direct dependency versions",
+      "bytes": 379,
+      "source_ref": "ecd6ae7fe4c85c268742e948f6625ac89b7eb5d0:Cargo.toml",
+      "sha256": "f165439db64e77e0649e9006bc5a8dcf521770975f7b1378c504812a3f7671c5"
+    },
+    {
+      "role": "Resolved dependency identities and registry checksums",
+      "bytes": 5100,
+      "source_ref": "ecd6ae7fe4c85c268742e948f6625ac89b7eb5d0:Cargo.lock",
+      "sha256": "a09e2fadfcd645796e9c9cfe13d29ddb82011fed252e87c8d7a1617d62bdf287"
+    },
+    {
+      "role": "Runtime release-definition identity, asset and exact-byte provenance manifest",
+      "bytes": 8667,
+      "source_ref": "ecd6ae7fe4c85c268742e948f6625ac89b7eb5d0:bundles/manifest.json",
+      "sha256": "1c7205136990841543b0a9b4c91ac794f6e5a8452f74b456702033d7d01c1f03"
+    },
+    {
+      "role": "Checkout preservation of exact bundled definition bytes",
+      "bytes": 92,
+      "source_ref": "ecd6ae7fe4c85c268742e948f6625ac89b7eb5d0:.gitattributes",
+      "sha256": "64df9318da35478f56f1ce9d0d158c402ac1c6fe8025bf4c4aef1579a71e569e"
     }
   ]
 }

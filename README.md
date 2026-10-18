@@ -2,8 +2,9 @@
 
 Immutable schema and protocol documents plus negotiation library and CLI over membus keys
 
-Rust library and `schema` CLI implementing the bounded core described in
-[the owning contract](docs/PLAN.md). There is no resident registry process.
+Rust library and `schema` CLI for bounded document storage and exact-identity
+negotiation. [Usage and boundaries](docs/IMPLEMENTATION.md) describes the built
+interfaces and their source provenance. There is no resident registry process.
 
 `Bundle::load` verifies a release manifest and exact SHA-256 document bytes once.
 `negotiate` selects the highest common exact family/wire-ID/version/digest within
@@ -22,8 +23,9 @@ warming storage refuses that mode. There is no background revocation polling.
 interruption, maintains a bounded catalogue by flush CAS, resolves exact leaves,
 lists compatible candidates, and retires catalogue entries without deleting
 documents. The adapter uses the shared membus SDK pinned in Cargo.lock; it
-contains no private KV framing or store implementation. The SDK candidate's
-delivery and real harness/request caller adoption are separate obligations.
+contains no private KV framing or store implementation. The request library has
+a pinned source caller of the negotiator; carrier integration, dependency
+delivery and installed adoption have separate evidence requirements.
 
 See [usage and boundaries](docs/IMPLEMENTATION.md). Build with
 `cargo build --offline --locked`; run ordinary controls with

@@ -1,13 +1,39 @@
 # Bounded registry core
 
-The library follows PLAN sections 3–6. The frozen initial release contains the
+The supported Rust interfaces live in `src/lib.rs` (definitions, bundle loading
+and local negotiation), `src/registry.rs` (store operations and live catalogue
+selection), and `src/sdk.rs` (the shared resident-client adapter). `src/main.rs`
+maps the explicit CLI commands to those interfaces. The library and CLI do not
+load documentation as executable policy or create a registry service.
+
+`CONTRACT-PINS.json` records exact Git-blob provenance for the built source,
+dependency declarations and bundled manifest. It is a documentation index, not
+a runtime handshake definition, capability offer, acceptance record or store
+publication. Its `protocol` names the existing library/CLI result envelope
+`membus.schema-registry/1`, with major 1 and minor 0; it does not introduce a
+second negotiation protocol. `Cargo.toml` and `Cargo.lock` pin the shared membus
+SDK to `6ddda67ad9558282b2c76a14181acf24ed42fdee`. That dependency identity alone
+does not qualify a running resident, its retention policy or its installation.
+
+The frozen release bundle contains the
 whole KV specification from membus commit
 `aded603186bc98a5c08ce5652915951c2f3c490c`, twelve harness schemas and two router
 indexes from harness-capabilities commit
 `cefdbacfe36c54091cf6774454be3bea3a81b7d0`. `bundles/manifest.json` gives the
 explicit family, exact wire ID, unsigned version, source reference and SHA-256
 for every asset. The manifest carries definitions, not binary support claims.
-Queued session-host, registry, lease and request-ack definitions are absent.
+Session-host, agent-registry, lease and request-ack definitions are absent from
+this bundle. Callers can supply their own exact definitions through
+`Bundle::from_documents`; their presence never expands a binary's decoder set.
+
+`Bundle::load` reads only the selected directory's `manifest.json` and its
+listed assets. It does not read `CONTRACT-PINS.json`. The manifest's 15 exact
+identities and source references describe frozen definition bytes, including
+historical comments and references embedded by their original owners. Those
+references do not govern this library. Changing even such a comment changes a
+document's digest; updating an upstream definition requires an explicitly
+received identity rather than editing an existing bundled version in place.
+The repository's `.gitattributes` preserves bundle bytes across checkouts.
 
 Bundle files are flat assets beneath the selected bundle directory. Load checks
 containment and bounded reads, then retains verified bytes in RAM. Name and wire
@@ -17,13 +43,39 @@ implementation additionally bounds bundles, offers and requirements to 128
 entries. It uses cleared, lockfile-pinned serde/serde_json and SHA-256 crates
 rather than a private JSON or cryptography implementation.
 
+`Identity` contains `family`, exact `wire_id`, `version: {major, minor}` (unsigned
+32-bit components), and lowercase 64-character `sha256`. The digest covers exact
+document bytes, including whitespace. A family is supplied explicitly; it is not
+derived by stripping a suffix from the wire ID. JSON schema `$id` values and
+binary wire IDs retain their original spelling.
+
+`negotiate` compares caller-supplied `Offer` sets against `Requirement` values.
+It selects the highest common exact identity in the requested major/minor range
+that has every required capability in both offers. Selected capabilities are
+the intersection, and the frame bound is the smaller offered value. Conflicting
+identities for the same eligible family/version refuse with `digest_mismatch`.
+A missing required family or disjoint version sets return `unsupported_protocol`;
+a missing required capability returns `required_absent` with family and
+capability. Optional absences are `{family, capability}` objects; null capability
+denotes the whole family. There is no implicit major downgrade or inference of
+one protocol's requirements from another protocol's payload.
+
+`SelectedContext::validate_dispatch` compares the complete selected identity
+with the caller's expected identity. The struct is publicly constructible: this
+comparison does not authenticate a peer, prove decoder support or enforce
+downstream dispatch. The carrier owns bootstrap parsing, tested offers, required
+protocol relationships and preservation of the selected context at actual use.
+
 Keys hex-encode the little-endian unsigned 32-bit byte length followed by the
 family's UTF-8 bytes. Leaves use `document/<encoded-name>/<major>/<minor>` and
 catalogues use `catalog/<encoded-name>` in namespace `schema-registry`. Stored
 JSON metadata retains the exact identity; opaque document bytes are lowercase
 hex, preserving arbitrary binary and whitespace bytes. These are internal
 library records, not a replacement carrier handshake. A definition's digest is
-computed over document bytes alone. All library mutations request flush.
+computed over document bytes alone. `Registry<S>` delegates storage to `Store`;
+the trait does not implement or verify a resident. `SdkStore` uses the shared
+client for committed reads (checking nonzero revision and OS/flush ack) and
+requests flush for every CAS. A custom `Store` supplies its own storage semantics.
 
 `CatalogueHead.revision` is the committed KV revision used for CAS and CLI
 `--expected-catalog`. `Catalogue.catalogue_revision` is its separate monotonically
@@ -69,7 +121,9 @@ compatibility. Live negotiation requires loaded local definitions and active
 catalogue identities, keeping local and peer implementation declarations
 separate. It does not download unknown definitions, execute schemas, generate
 code, or amend KV's fixed bootstrap or refusal list. No remote RAM cache is kept,
-so reconnect cannot retain an unverified remote cache entry.
+so reconnect cannot retain an unverified remote cache entry. Catalogue reads
+observe state during the call; selection is not an atomic reservation against
+a later retirement or a global revocation guarantee.
 
 # CLI
 
@@ -77,7 +131,7 @@ All commands emit JSON with `protocol: membus.schema-registry/1`. Exit zero mean
 the requested bounded operation returned successfully; exit one carries a named
 error. `--bundle DIR` selects release assets explicitly. Online commands require
 an explicit `--pipe NAME` or `--tcp IP:PORT`; no installed endpoint is guessed.
-`--timeout-ms` is bounded to 1–60,000 and defaults to 5,000. TCP is only a client
+Online `--timeout-ms` is bounded to 1–60,000 and defaults to 5,000. TCP is only a client
 option; qualification uses owned local named pipes.
 
 - `schema resolve --bundle DIR --id FAMILY --version M.m [--digest HEX]`
@@ -107,6 +161,16 @@ The typed Rust interfaces are the authoritative supported API. Harness/request
 carrier owners still supply tested offers, fixed bootstrap decoding and actual
 receiving/dispatch integration. This core installs no daemon, migrates no existing
 caller and deletes no active implementation.
+
+The `membus-request` source caller pins registry commit
+`ecd6ae7fe4c85c268742e948f6625ac89b7eb5d0`. Its `src/handshake.rs` builds its
+own request/ack/handshake definition bundle, calls the shared negotiator and
+validates the selected request-ack identity. Its detailed `negotiate` result
+retains provenance and scoped absences; `select` projects that result into the
+carrier's existing optional `Selected` header. This is a source integration
+relationship, not evidence that a continuing installed consumer has adopted it.
+The bundled harness/router documents likewise establish available bytes, not
+adoption of this API by those implementations.
 
 Stored documents share one finite bound: twice the 1 MiB payload plus 64 KiB for the maximum JSON-escaped metadata and fixed fields. Publication checks that bound before mutation; all stored readers apply it. Absence results contain family plus optional capability (null means the family itself); required-capability refusals retain both names. Known unsent adapter rejections release fresh intent; a later local failure or server refusal never clears earlier uncertain intent.
 
