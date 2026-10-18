@@ -420,6 +420,21 @@ fn catalogue_missing_and_mismatched_leaves_never_become_candidates() {
         r.compatible_range("test.family", 1, 0, 9, d()),
         Err(Error::DocumentUnavailable)
     ));
+    let wrong = doc(0, b"a different valid definition");
+    wrong.validate().unwrap();
+    assert_ne!(wrong.identity, a.identity);
+    r.store.values.insert(
+        document_key("test.family", a.identity.version).unwrap(),
+        CommittedValue {
+            version: 3,
+            ack: Ack::Flush,
+            bytes: serde_json::to_vec(&wrong).unwrap(),
+        },
+    );
+    assert!(matches!(
+        r.compatible_range("test.family", 1, 0, 9, d()),
+        Err(Error::DigestMismatch)
+    ));
 }
 
 #[test]
@@ -650,7 +665,18 @@ fn cli_absence_scope_and_required_refusal_preserve_family() {
     let out = run(&requirements);
     assert!(out.status.success());
     let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["protocol"], PROTOCOL);
+    assert_eq!(value["selected"].as_array().unwrap().len(), 2);
     for i in 0..2 {
+        assert_eq!(
+            value["selected"][i]["identity"],
+            serde_json::to_value(&identities[i]).unwrap()
+        );
+        assert_eq!(value["selected"][i]["capabilities"], serde_json::json!([]));
+        assert_eq!(value["selected"][i]["max_frame"], 4096);
+        assert_eq!(value["selected"][i]["source"], "bundle");
+        assert_eq!(value["selected"][i]["freshness"], "bundle");
+        assert_eq!(value["selected"][i]["retirement_status"], "unknown");
         assert_eq!(value["absent"][i]["family"], identities[i].family);
         assert_eq!(value["absent"][i]["capability"], "deadline");
     }

@@ -43,9 +43,18 @@ impl<T: Transport> SdkStore<T> {
                 Ok(reply.version)
             }
             Err(e @ membus::client::Error::Refused(_)) => {
-                self.pending = None;
-                self.uncertain = false;
-                Err(store_error(e))
+                if self.uncertain {
+                    // Refusing this retry does not settle the earlier send.
+                    // Preserve both its token and the actual refusal cause.
+                    Err(store_error(membus::client::Error::Uncertain {
+                        epoch: a.epoch(),
+                        operation_id: a.request().operation_id.clone(),
+                        cause: Box::new(e),
+                    }))
+                } else {
+                    self.pending = None;
+                    Err(store_error(e))
+                }
             }
             Err(e @ membus::client::Error::Uncertain { .. }) => {
                 self.uncertain = true;

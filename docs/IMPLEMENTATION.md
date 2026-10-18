@@ -52,6 +52,16 @@ The CLI returns uncertainty and stops; it provides no automatic reconnect or
 cross-invocation replay. Caller operation IDs must be unique to their immutable
 intent and retained by that caller.
 
+A server refusal after an earlier uncertain send refuses that retry, without
+necessarily settling the earlier send. The adapter retains the original attempt
+and reports continuing uncertainty with the refusal as its cause. Local epoch,
+horizon and deadline failures also retain earlier uncertain intent. Successful
+same-attempt completion settles it; a fresh definitive refusal can release fresh
+intent. An unresolved adapter may remain unable to mutate after retry becomes
+impossible. The caller must preserve intent and establish its outcome under the
+operation's actual semantics before deciding another operation; an absent read
+alone does not prove that an earlier in-flight send cannot later commit.
+
 Exact resolution can recover a verified unlisted leaf and reports retirement
 unknown. Compatible discovery excludes retired entries and verifies each leaf;
 a missing or mismatching leaf refuses. Range candidates are not proof of semantic
@@ -98,4 +108,9 @@ carrier owners still supply tested offers, fixed bootstrap decoding and actual
 receiving/dispatch integration. This core installs no daemon, migrates no existing
 caller and deletes no active implementation.
 
-Stored documents share one finite bound: twice the 1 MiB payload plus 64 KiB for the maximum JSON-escaped metadata and fixed fields. Publication checks that bound before mutation; all stored readers apply it. Absence results contain family plus optional capability (null means the family itself); required-capability refusals retain both names. Known unsent adapter rejections release fresh intent; a later local failure never clears earlier uncertain intent.
+Stored documents share one finite bound: twice the 1 MiB payload plus 64 KiB for the maximum JSON-escaped metadata and fixed fields. Publication checks that bound before mutation; all stored readers apply it. Absence results contain family plus optional capability (null means the family itself); required-capability refusals retain both names. Known unsent adapter rejections release fresh intent; a later local failure or server refusal never clears earlier uncertain intent.
+
+The scoped absence representation replaces source candidate `b894810`'s string
+array with objects, and the Rust required-absence variant now carries both family
+and capability. Old string decoders are not established compatible. Consumers
+must receive and validate the corrected library/result representation explicitly.
