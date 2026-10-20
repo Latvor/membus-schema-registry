@@ -250,6 +250,11 @@ fn release_bundle_pins_fifteen_exact_definitions_without_advertising() {
     .unwrap();
     assert_eq!(b.identities().count(), 15);
     assert!(!b.identities().any(|i| i.family == "membus.request-ack"));
+    let kv: Vec<_> = b.identities().filter(|i| i.family == "membus.kv").collect();
+    assert_eq!(kv.len(), 1);
+    assert_eq!(kv[0].wire_id, "membus.kv/1");
+    assert_eq!(kv[0].version, Version { major: 1, minor: 1 });
+    assert_eq!(kv[0].sha256, digest(include_bytes!("../bundles/kv1.md")));
     assert!(negotiate(&b, &[], &[], &[]).unwrap().selected.is_empty());
     for i in b.identities() {
         assert_eq!(digest(&b.resolve(i).unwrap().bytes), i.sha256);
@@ -628,8 +633,8 @@ fn cli_absence_scope_and_required_refusal_preserve_family() {
         .map(|i| Requirement {
             family: i.family.clone(),
             major: i.version.major,
-            min_minor: 0,
-            max_minor: 0,
+            min_minor: i.version.minor,
+            max_minor: i.version.minor,
             required: true,
             capabilities: Default::default(),
             optional_capabilities: std::collections::BTreeSet::from(["deadline".into()]),

@@ -283,7 +283,7 @@ fn concurrent_publication_restart_repair_retirement_and_outage() {
             "--wire-id",
             "membus.kv/1",
             "--version",
-            "1.0",
+            "1.1",
             "--document",
         ])
         .arg(&cli_document)
@@ -318,7 +318,7 @@ fn concurrent_publication_restart_repair_retirement_and_outage() {
             "--id",
             "membus.kv",
             "--version",
-            "1.0",
+            "1.1",
             "--pipe",
             &pipe,
         ])
@@ -337,7 +337,7 @@ fn concurrent_publication_restart_repair_retirement_and_outage() {
     returned.validate().unwrap();
     assert_eq!(returned.identity.family, "membus.kv");
     assert_eq!(returned.identity.wire_id, "membus.kv/1");
-    assert_eq!(returned.identity.version, Version { major: 1, minor: 0 });
+    assert_eq!(returned.identity.version, Version { major: 1, minor: 1 });
     assert_eq!(returned.bytes, include_bytes!("../bundles/kv1.md"));
     println!("actual schema CLI publishes/resolves one owned schema through shared SDK");
     let uncertain = doc("uncertain", 0, b"one immutable effect");

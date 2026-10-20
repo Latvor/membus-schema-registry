@@ -16,9 +16,11 @@ SDK to `6ddda67ad9558282b2c76a14181acf24ed42fdee`. That dependency identity alon
 does not qualify a running resident, its retention policy or its installation.
 
 The frozen release bundle contains the
-whole KV specification from membus commit
-`aded603186bc98a5c08ce5652915951c2f3c490c`, twelve harness schemas and two router
-indexes from harness-capabilities commit
+whole KV specification, definition version 1.1 of `membus.kv/1`, from membus
+commit `2ff1d9fc42ad60b0f3449e4f45fa2288e06c019c` (`docs/KV1.md`); version 1.1
+restates the same version 1.0 wire framing with its additive, negotiated
+features. Twelve harness schemas and two router
+indexes come from harness-capabilities commit
 `cefdbacfe36c54091cf6774454be3bea3a81b7d0`. `bundles/manifest.json` gives the
 explicit family, exact wire ID, unsigned version, source reference and SHA-256
 for every asset. The manifest carries definitions, not binary support claims.
@@ -86,7 +88,8 @@ use bounded jitter inside the original deadline. Retirement performs one CAS and
 identity and bytes succeeds without replacing its original attributed metadata.
 
 Publication requires the operator's explicit release-pinned nonexpiring
-namespace assertion, carrying the bundled KV-definition digest. This is an
+namespace assertion, carrying the bundled KV-definition digest (the SHA-256 of
+`bundles/kv1.md`, the manifest's `membus.kv` entry). This is an
 assertion, not discovery of store retention policy or verification of a running
 binary. Lifecycle-enabled stores with unknown retention policy refuse. No
 retention-policy capability has been invented. Same-user direct KV writers can

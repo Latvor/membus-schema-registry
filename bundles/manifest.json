@@ -4,14 +4,14 @@
     {
       "identity": {
         "family": "membus.kv",
-        "sha256": "9b921fa04fe0fd06c99f339a505ce01caefd4f4ac76f4558b99c3ccf527ff3e5",
+        "sha256": "fb0f556defbd518775ab0043ebe167a5679b5618253fd32fdd30dc617edb955f",
         "version": {
-          "minor": 0,
+          "minor": 1,
           "major": 1
         },
         "wire_id": "membus.kv/1"
       },
-      "source_ref": "aded603186bc98a5c08ce5652915951c2f3c490c:docs/KV1.md",
+      "source_ref": "2ff1d9fc42ad60b0f3449e4f45fa2288e06c019c:docs/KV1.md",
       "file": "kv1.md",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "text/markdown"
