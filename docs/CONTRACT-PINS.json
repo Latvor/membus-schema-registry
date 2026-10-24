@@ -41,7 +41,7 @@
       "sha256": "a09e2fadfcd645796e9c9cfe13d29ddb82011fed252e87c8d7a1617d62bdf287"
     },
     {
-      "role": "Runtime release-definition identity, asset and exact-byte provenance manifest",
+      "role": "Original release-definition manifest; subsequent additive definitions are indexed in bundles/manifest.json",
       "bytes": 8667,
       "source_ref": "ecd6ae7fe4c85c268742e948f6625ac89b7eb5d0:bundles/manifest.json",
       "sha256": "1c7205136990841543b0a9b4c91ac794f6e5a8452f74b456702033d7d01c1f03"

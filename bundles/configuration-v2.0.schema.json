@@ -1,0 +1,215 @@
+{
+  "type": "object",
+  "properties": {
+    "protocol": {
+      "const": "oulipoly.integration-config/v2"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "default_alias": {
+      "type": "string",
+      "minLength": 1
+    },
+    "aliases": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Alias"
+      }
+    },
+    "models": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Model"
+      }
+    },
+    "codecs": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Codec"
+      }
+    },
+    "presentation": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Presentation"
+      }
+    }
+  },
+  "required": [
+    "protocol",
+    "revision",
+    "default_alias",
+    "aliases",
+    "models",
+    "codecs"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "oulipoly.integration-config/v2",
+  "$defs": {
+    "Alias": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "effort": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "model",
+        "effort"
+      ],
+      "additionalProperties": false
+    },
+    "Model": {
+      "type": "object",
+      "properties": {
+        "creator": {
+          "type": "string",
+          "minLength": 1
+        },
+        "codec_pool": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "creator",
+        "codec_pool"
+      ],
+      "additionalProperties": false
+    },
+    "Codec": {
+      "type": "object",
+      "properties": {
+        "implementation_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "endpoint_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "harness_kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "modes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "headless",
+              "interactive"
+            ]
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "capabilities": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "launch",
+              "delivery",
+              "identity",
+              "usage_limits",
+              "spend",
+              "session",
+              "stream",
+              "configuration",
+              "viewer"
+            ]
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "wildcard_wrapper": {
+          "type": "boolean"
+        },
+        "quota_domain": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Opaque compatibility domain advertised by the codec and resolved dynamically by quota."
+        }
+      },
+      "required": [
+        "implementation_ref",
+        "harness_kind",
+        "models",
+        "modes",
+        "capabilities"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "wildcard_wrapper": {
+                "const": true
+              }
+            },
+            "required": [
+              "wildcard_wrapper"
+            ]
+          },
+          "then": {
+            "properties": {
+              "models": {
+                "maxItems": 0
+              },
+              "quota_domain": false
+            }
+          },
+          "else": {
+            "required": [
+              "quota_domain"
+            ]
+          }
+        }
+      ]
+    },
+    "Presentation": {
+      "type": "object",
+      "properties": {
+        "layout": {
+          "type": "string",
+          "minLength": 1
+        },
+        "initial_alias": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "$comment": "Proposal v2. Semantic checks in docs/ROUTER_CONTRACTS_V2.md verify references, base pools, effort support and wrapper cycles. Structural fields specify model and codec compatibility only; quota owns dynamic identity selection."
+}

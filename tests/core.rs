@@ -242,13 +242,13 @@ fn unknown_matching_definition_requires_registry() {
     ));
 }
 #[test]
-fn release_bundle_pins_fifteen_exact_definitions_without_advertising() {
+fn release_bundle_pins_exact_definitions_without_advertising() {
     let b = Bundle::load(std::path::Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/bundles"
     )))
     .unwrap();
-    assert_eq!(b.identities().count(), 15);
+    assert_eq!(b.identities().count(), 17);
     assert!(!b.identities().any(|i| i.family == "membus.request-ack"));
     let kv: Vec<_> = b.identities().filter(|i| i.family == "membus.kv").collect();
     assert_eq!(kv.len(), 1);
@@ -258,6 +258,58 @@ fn release_bundle_pins_fifteen_exact_definitions_without_advertising() {
     assert!(negotiate(&b, &[], &[], &[]).unwrap().selected.is_empty());
     for i in b.identities() {
         assert_eq!(digest(&b.resolve(i).unwrap().bytes), i.sha256);
+    }
+    for (major, historical_digest, current_digest, source) in [
+        (
+            1,
+            "a032ca6c8357717e9f494fad16ff0e8ac3dd8fd46c49040f92bde20df162b486",
+            "968c0db067221dd15d69c4ce790aa0ecde62e15745f20af78490c271e318ce91",
+            "296682e3305f1e2a70e4e9487984c03225b72199:schemas/configuration.schema.json",
+        ),
+        (
+            2,
+            "5906b8fa8bce4d33f07ea95db28c31c5a68a58011a5c981fade75d9cd4755a8c",
+            "7b4d35de5a126e31612d232f3d100f0c06f5725ea24c3339081cc5b9961da9d2",
+            "73959a6b778b80e3e4c64e6fb8fdb37d62af2a0a:schemas/configuration-v2.schema.json",
+        ),
+    ] {
+        let historical = b
+            .exact(
+                "oulipoly.integration-config",
+                Version { major, minor: 0 },
+                Some(historical_digest),
+            )
+            .unwrap()
+            .unwrap();
+        let current = b
+            .exact(
+                "oulipoly.integration-config",
+                Version { major, minor: 1 },
+                Some(current_digest),
+            )
+            .unwrap()
+            .unwrap();
+        assert_eq!(current.source_ref, source);
+        assert_eq!(current.identity.wire_id, historical.identity.wire_id);
+        let mut old: serde_json::Value = serde_json::from_slice(&historical.bytes).unwrap();
+        let mut new: serde_json::Value = serde_json::from_slice(&current.bytes).unwrap();
+        if major == 1 {
+            assert_eq!(new["deprecated"], true);
+            assert_ne!(old["deprecated"], true);
+            assert!(new["$comment"].as_str().unwrap().contains("Codec::request"));
+        } else {
+            let semantics = new["description"].as_str().unwrap();
+            assert!(semantics.contains("mandatory before use"));
+            assert!(semantics.contains("default_alias names a defined alias"));
+            assert!(semantics.contains("wrapper chains have no cycle"));
+        }
+        for value in [&mut old, &mut new] {
+            let object = value.as_object_mut().unwrap();
+            object.remove("deprecated");
+            object.remove("description");
+            object.remove("$comment");
+        }
+        assert_eq!(old, new);
     }
 }
 #[test]

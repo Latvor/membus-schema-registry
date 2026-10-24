@@ -1,4 +1,5 @@
 {
+  "deprecated": true,
   "type": "object",
   "properties": {
     "protocol": {
@@ -214,5 +215,5 @@
       "additionalProperties": false
     }
   },
-  "$comment": "Cross-reference, support, negotiated-version, account/profile and wrapper-cycle invariants require the semantic validator in PLAN section 7. This is a proposal, not a depguard-cleared implementation."
+  "$comment": "Retired integration-configuration v1 schema, retained for explicit version history. The built Codec::request entrypoint in src/codec.rs reads operation-specific JSON requests and does not load this configuration document. This schema is not an active Codec configuration contract."
 }

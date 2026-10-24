@@ -87,6 +87,21 @@
         "wire_id": "oulipoly.integration-config/v1"
       },
       "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/configuration.schema.json",
+      "file": "configuration-v1.0.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.integration-config",
+        "sha256": "968c0db067221dd15d69c4ce790aa0ecde62e15745f20af78490c271e318ce91",
+        "version": {
+          "minor": 1,
+          "major": 1
+        },
+        "wire_id": "oulipoly.integration-config/v1"
+      },
+      "source_ref": "296682e3305f1e2a70e4e9487984c03225b72199:schemas/configuration.schema.json",
       "file": "configuration.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
@@ -102,6 +117,21 @@
         "wire_id": "oulipoly.integration-config/v2"
       },
       "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/configuration-v2.schema.json",
+      "file": "configuration-v2.0.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.integration-config",
+        "sha256": "7b4d35de5a126e31612d232f3d100f0c06f5725ea24c3339081cc5b9961da9d2",
+        "version": {
+          "minor": 1,
+          "major": 2
+        },
+        "wire_id": "oulipoly.integration-config/v2"
+      },
+      "source_ref": "73959a6b778b80e3e4c64e6fb8fdb37d62af2a0a:schemas/configuration-v2.schema.json",
       "file": "configuration-v2.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"

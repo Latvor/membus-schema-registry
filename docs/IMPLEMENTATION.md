@@ -19,7 +19,7 @@ The frozen release bundle contains the
 whole KV specification, definition version 1.1 of `membus.kv/1`, from membus
 commit `2ff1d9fc42ad60b0f3449e4f45fa2288e06c019c` (`docs/KV1.md`); version 1.1
 restates the same version 1.0 wire framing with its additive, negotiated
-features. Twelve harness schemas and two router
+features. The original twelve harness schemas and two router
 indexes come from harness-capabilities commit
 `cefdbacfe36c54091cf6774454be3bea3a81b7d0`. `bundles/manifest.json` gives the
 explicit family, exact wire ID, unsigned version, source reference and SHA-256
@@ -28,8 +28,33 @@ Session-host, agent-registry, lease and request-ack definitions are absent from
 this bundle. Callers can supply their own exact definitions through
 `Bundle::from_documents`; their presence never expands a binary's decoder set.
 
+The configuration definition also includes an additive version 1.1, with the
+same `oulipoly.integration-config/v1` wire ID, from harness-capabilities commit
+`296682e3305f1e2a70e4e9487984c03225b72199`. Its exact owner-authored bytes in
+`configuration.schema.json` mark that obsolete configuration document deprecated
+and name the built operation-specific `Codec::request` interface. Version 1.0
+remains byte-identical in `configuration-v1.0.schema.json`, with its original
+digest and source reference. A peer offering only that historical identity can
+still resolve or negotiate it; a requirement whose minimum minor is 1 refuses
+that older-only offer. The newer definition requires matching caller offers.
+Neither the annotation nor loading its document establishes implementation
+support or live catalogue retirement. Offline results retain retirement status
+`unknown`; live catalogue retirement remains an explicit store operation.
+
+Configuration definition version 2.1 preserves the `oulipoly.integration-config/v2`
+wire ID and imports the owner's built semantic checks from harness-capabilities
+commit `73959a6b778b80e3e4c64e6fb8fdb37d62af2a0a`. Its description embeds the
+reference, base-pool, compatibility, negotiated-version and wrapper-cycle
+requirements; the JSON structural constraints remain unchanged. The original
+version 2.0 bytes remain in `configuration-v2.0.schema.json` with their original
+digest and source reference. Both exact identities remain independently
+resolvable. Negotiating 2.1 requires matching offers; an older-only peer cannot
+satisfy a minimum minor of 1. This definition refresh adds no semantic validator
+or caller decoder and does not make a support offer on its behalf.
+
 `Bundle::load` reads only the selected directory's `manifest.json` and its
-listed assets. It does not read `CONTRACT-PINS.json`. The manifest's 15 exact
+listed assets. It does not read `CONTRACT-PINS.json`, whose original-manifest
+entry remains historical provenance. The manifest's 17 exact
 identities and source references describe frozen definition bytes, including
 historical comments and references embedded by their original owners. Those
 references do not govern this library. Changing even such a comment changes a
