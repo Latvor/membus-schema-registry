@@ -407,7 +407,27 @@ fn concurrent_publication_restart_repair_retirement_and_outage() {
     assert!(results
         .iter()
         .any(|r| matches!(r, Err(schema_registry::Error::ImmutableConflict))));
-    println!("concurrent conflicting leaves: one winner, one immutable_conflict");
+    // A refusal alone does not establish that the losing writer preserved the leaf.
+    // Join the successful writer to its input, then inspect committed state after both end.
+    let winner_index = results.iter().position(|r| r.is_ok()).unwrap();
+    let expected = doc("race", 0, if winner_index == 0 { b"A" } else { b"B" });
+    let winner = results[winner_index].as_ref().unwrap();
+    assert_eq!(winner.identity, expected.identity);
+    let mut reader = connect(&pipe);
+    let resolved = reader
+        .resolve(
+            "race",
+            expected.identity.version,
+            Some(&expected.identity.sha256),
+            d(),
+        )
+        .unwrap();
+    assert_eq!(resolved.document, expected);
+    let catalogue = reader.catalogue("race", d()).unwrap();
+    assert_eq!(catalogue.catalogue.versions.len(), 1);
+    assert_eq!(catalogue.catalogue.versions[0].identity, expected.identity);
+    drop(reader);
+    println!("concurrent conflicting leaves: one winner, one immutable_conflict, winning document and catalogue preserved");
     let barrier = Arc::new(Barrier::new(2));
     let mut handles = vec![];
     for i in 0..2 {
