@@ -77,7 +77,7 @@ impl Error {
             Self::Store(membus::client::Error::Uncertain { .. }) => "uncertain",
             Self::Store(membus::client::Error::Transport(_)) => "registry_unavailable",
             Self::Store(_) => "store_refusal",
-            Self::Io(_) => "registry_unavailable",
+            Self::Io(_) => "io_error",
             Self::Json(_) | Self::Invalid(_) => "invalid",
         }
     }

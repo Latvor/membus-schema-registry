@@ -197,6 +197,25 @@ impl<S: Store> Registry<S> {
             freshness: "committed_leaf".into(),
         })
     }
+    pub fn verify_live_catalogue(&mut self, resolution: &mut Resolution, d: Deadline) -> Result<()> {
+        let h = self.catalogue(&resolution.document.identity.family, d)?;
+        let e = h
+            .catalogue
+            .versions
+            .iter()
+            .find(|e| {
+                e.identity.family == resolution.document.identity.family
+                    && e.identity.version == resolution.document.identity.version
+            })
+            .ok_or(Error::DocumentUnavailable)?;
+        if e.identity != resolution.document.identity {
+            return Err(Error::DigestMismatch);
+        }
+        resolution.catalogue_revision = Some(h.revision);
+        resolution.freshness = "live_catalogue".into();
+        resolution.retirement_status = if e.retired { "retired" } else { "active" }.into();
+        Ok(())
+    }
     pub fn publish(
         &mut self,
         doc: &Document,
@@ -332,9 +351,13 @@ impl<S: Store> Registry<S> {
     ) -> Result<CatalogueHead> {
         identity.validate()?;
         policy.validate()?;
+        if reason.is_empty() {
+            return Err(Error::Invalid("reason"));
+        }
         if reason.len() > 4096 {
             return Err(Error::Invalid("retirement reason"));
         }
+        let retire_op = operation(op, "retire")?;
         let mut head = self.catalogue(&identity.family, d)?;
         if head.revision != expected {
             return Err(Error::CatalogueConflict {
@@ -351,6 +374,12 @@ impl<S: Store> Registry<S> {
         if &e.identity != identity {
             return Err(Error::DigestMismatch);
         }
+        if e.retired {
+            if e.reason.as_deref() == Some(reason) {
+                return Ok(head);
+            }
+            return Err(Error::ImmutableConflict);
+        }
         e.retired = true;
         e.reason = Some(reason.into());
         head.catalogue.catalogue_revision = head
@@ -366,7 +395,7 @@ impl<S: Store> Registry<S> {
             &catalogue_key(&identity.family)?,
             expected,
             &bytes,
-            &operation(op, "retire")?,
+            &retire_op,
             d,
         )?;
         Ok(head)
@@ -431,10 +460,15 @@ impl<S: Store> Registry<S> {
         // Validate original sets before filtering; malformed offers cannot disappear through discovery.
         validate_negotiation_inputs(local, peer, requirements)?;
         let mut eligible = BTreeSet::new();
+        let mut retired = BTreeSet::new();
         for r in requirements {
             let h = self.catalogue(&r.family, d)?;
-            for e in h.catalogue.versions.into_iter().filter(|e| !e.retired) {
-                eligible.insert(e.identity);
+            for e in h.catalogue.versions {
+                if e.retired {
+                    retired.insert(e.identity);
+                } else {
+                    eligible.insert(e.identity);
+                }
             }
         }
         let filter = |offers: &[Offer]| {
@@ -444,7 +478,36 @@ impl<S: Store> Registry<S> {
                 .cloned()
                 .collect::<Vec<_>>()
         };
-        let mut out = negotiate(bundle, &filter(local), &filter(peer), requirements)?;
+        let mut out = match negotiate(bundle, &filter(local), &filter(peer), requirements) {
+            Ok(out) => out,
+            Err(
+                err @ (Error::UnsupportedProtocol { .. } | Error::RequiredAbsent { .. }),
+            ) => {
+                let family = match &err {
+                    Error::UnsupportedProtocol { family, .. }
+                    | Error::RequiredAbsent { family, .. } => family.as_str(),
+                    _ => unreachable!(),
+                };
+                if let Some(req) = requirements.iter().find(|r| r.family == family) {
+                    let retired_match = local.iter().any(|a| {
+                        a.identity.family == req.family
+                            && a.identity.version.major == req.major
+                            && (req.min_minor..=req.max_minor).contains(&a.identity.version.minor)
+                            && req.capabilities.is_subset(&a.capabilities)
+                            && retired.contains(&a.identity)
+                            && peer.iter().any(|b| {
+                                b.identity == a.identity
+                                    && req.capabilities.is_subset(&b.capabilities)
+                            })
+                    });
+                    if retired_match {
+                        return Err(Error::Retired);
+                    }
+                }
+                return Err(err);
+            }
+            Err(err) => return Err(err),
+        };
         for s in &mut out.selected {
             s.freshness = "live_catalogue".into();
             s.retirement_status = "active".into();

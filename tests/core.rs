@@ -418,9 +418,11 @@ fn retirement_excludes_discovery_and_live_but_keeps_historical_bundle() {
             .retirement_status,
         "unknown"
     );
-    assert!(r
+    let err = r
         .negotiate_live(&b, &[offer(&a)], &[offer(&a)], &[requirement()], d())
-        .is_err());
+        .unwrap_err();
+    assert!(matches!(err, Error::Retired));
+    assert_eq!(err.code(), "retired");
 }
 #[test]
 fn catalogue_bound_policy_and_revision_refuse_before_leaf_effect() {
@@ -746,4 +748,259 @@ fn cli_absence_scope_and_required_refusal_preserve_family() {
     assert_eq!(value["error"], "required_absent");
     assert_eq!(value["scope"]["family"], identities[0].family);
     assert_eq!(value["scope"]["capability"], "deadline");
+}
+
+#[test]
+fn cli_missing_local_file_reports_io_error_not_registry_unavailable() {
+    use std::process::Command;
+    let bundles = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("bundles");
+    let missing = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("var/nonexistent-local-offers.json");
+    let mut c = Command::new(env!("CARGO_BIN_EXE_schema"));
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x08000000);
+    }
+    let out = c
+        .arg("negotiate")
+        .arg("--bundle")
+        .arg(&bundles)
+        .arg("--local")
+        .arg(&missing)
+        .arg("--peer")
+        .arg(&missing)
+        .arg("--required")
+        .arg(&missing)
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["error"], "io_error");
+    assert_ne!(value["error"], "registry_unavailable");
+}
+
+#[test]
+fn verify_live_catalogue_reports_digest_mismatch_on_divergent_bundle() {
+    let live = doc(0, b"live-canonical");
+    let mut r = Registry {
+        store: Memory::default(),
+    };
+    let absent_res = Resolution {
+        protocol: PROTOCOL.into(),
+        document: live.clone(),
+        source: "bundle".into(),
+        catalogue_revision: None,
+        retirement_status: "unknown".into(),
+        freshness: "bundle".into(),
+    };
+    assert!(matches!(
+        r.verify_live_catalogue(&mut absent_res.clone_for_test(), d()),
+        Err(Error::DocumentUnavailable)
+    ));
+    let p = r.publish(&live, 0, "live", &policy(), d()).unwrap();
+
+    // Divergent digest for same (family, version) must return DigestMismatch, not DocumentUnavailable.
+    let mut bad_sha = Resolution {
+        protocol: PROTOCOL.into(),
+        document: doc(0, b"tampered-bundle"),
+        source: "bundle".into(),
+        catalogue_revision: None,
+        retirement_status: "unknown".into(),
+        freshness: "bundle".into(),
+    };
+    let err = r.verify_live_catalogue(&mut bad_sha, d()).unwrap_err();
+    assert!(matches!(err, Error::DigestMismatch));
+    assert_eq!(err.code(), "digest_mismatch");
+
+    // Divergent wire_id for same (family, version) must also return DigestMismatch.
+    let mut bad_wire_doc = live.clone();
+    bad_wire_doc.identity.wire_id = "other.wire/1".into();
+    let mut bad_wire = Resolution {
+        protocol: PROTOCOL.into(),
+        document: bad_wire_doc,
+        source: "bundle".into(),
+        catalogue_revision: None,
+        retirement_status: "unknown".into(),
+        freshness: "bundle".into(),
+    };
+    let err = r.verify_live_catalogue(&mut bad_wire, d()).unwrap_err();
+    assert!(matches!(err, Error::DigestMismatch));
+    assert_eq!(err.code(), "digest_mismatch");
+
+    // Exact match annotates active, then retired after retirement.
+    let mut ok = Resolution {
+        protocol: PROTOCOL.into(),
+        document: live.clone(),
+        source: "bundle".into(),
+        catalogue_revision: None,
+        retirement_status: "unknown".into(),
+        freshness: "bundle".into(),
+    };
+    r.verify_live_catalogue(&mut ok, d()).unwrap();
+    assert_eq!(ok.catalogue_revision, Some(p.catalogue_revision));
+    assert_eq!(ok.freshness, "live_catalogue");
+    assert_eq!(ok.retirement_status, "active");
+
+    let retired_head = r
+        .retire(
+            &live.identity,
+            p.catalogue_revision,
+            "superseded",
+            "retire-live",
+            &policy(),
+            d(),
+        )
+        .unwrap();
+    r.verify_live_catalogue(&mut ok, d()).unwrap();
+    assert_eq!(ok.catalogue_revision, Some(retired_head.revision));
+    assert_eq!(ok.freshness, "live_catalogue");
+    assert_eq!(ok.retirement_status, "retired");
+}
+
+trait ResolutionTestClone {
+    fn clone_for_test(&self) -> Self;
+}
+impl ResolutionTestClone for Resolution {
+    fn clone_for_test(&self) -> Self {
+        Self {
+            protocol: self.protocol.clone(),
+            document: self.document.clone(),
+            source: self.source.clone(),
+            catalogue_revision: self.catalogue_revision,
+            retirement_status: self.retirement_status.clone(),
+            freshness: self.freshness.clone(),
+        }
+    }
+}
+
+#[test]
+fn retire_rejects_empty_reason_is_idempotent_and_refuses_conflict() {
+    let a = doc(0, b"a");
+    let mut r = Registry {
+        store: Memory::default(),
+    };
+    let p = r.publish(&a, 0, "pub", &policy(), d()).unwrap();
+    let writes_after_publish = r.store.writes;
+
+    // Empty reason rejected without touching store.
+    assert!(matches!(
+        r.retire(&a.identity, p.catalogue_revision, "", "r0", &policy(), d()),
+        Err(Error::Invalid("reason"))
+    ));
+    assert_eq!(r.store.writes, writes_after_publish);
+
+    // First retirement succeeds and advances revision.
+    let h1 = r
+        .retire(
+            &a.identity,
+            p.catalogue_revision,
+            "deprecated-v1",
+            "r1",
+            &policy(),
+            d(),
+        )
+        .unwrap();
+    let writes_after_retire = r.store.writes;
+    assert_eq!(writes_after_retire, writes_after_publish + 1);
+    assert!(h1.catalogue.versions[0].retired);
+    assert_eq!(
+        h1.catalogue.versions[0].reason.as_deref(),
+        Some("deprecated-v1")
+    );
+
+    // Identical repeat retirement is idempotent: no write and no revision bump.
+    let h2 = r
+        .retire(
+            &a.identity,
+            h1.revision,
+            "deprecated-v1",
+            "r2",
+            &policy(),
+            d(),
+        )
+        .unwrap();
+    assert_eq!(r.store.writes, writes_after_retire);
+    assert_eq!(h2.revision, h1.revision);
+    assert_eq!(
+        h2.catalogue.catalogue_revision,
+        h1.catalogue.catalogue_revision
+    );
+
+    // Conflicting reason refuses with ImmutableConflict without modifying store.
+    assert!(matches!(
+        r.retire(
+            &a.identity,
+            h1.revision,
+            "different-reason",
+            "r3",
+            &policy(),
+            d(),
+        ),
+        Err(Error::ImmutableConflict)
+    ));
+    assert_eq!(r.store.writes, writes_after_retire);
+    let head = r.catalogue(&a.identity.family, d()).unwrap();
+    assert_eq!(
+        head.catalogue.versions[0].reason.as_deref(),
+        Some("deprecated-v1")
+    );
+}
+
+#[test]
+fn negotiate_live_distinguishes_retired_from_unpublished_and_preserves_digest_precedence() {
+    let low = doc(0, b"low");
+    let high = doc(1, b"high");
+    let unpub = doc(2, b"unpub");
+    let b = Bundle::from_documents([low.clone(), high.clone(), unpub.clone()]).unwrap();
+    let mut r = Registry {
+        store: Memory::default(),
+    };
+    let p = r.publish(&low, 0, "low", &policy(), d()).unwrap();
+    let p = r
+        .publish(&high, p.catalogue_revision, "high", &policy(), d())
+        .unwrap();
+    let _ = r
+        .retire(
+            &high.identity,
+            p.catalogue_revision,
+            "retired-high",
+            "retire-high",
+            &policy(),
+            d(),
+        )
+        .unwrap();
+
+    // Unpublished mutual offer is UnsupportedProtocol, not Retired.
+    assert!(matches!(
+        r.negotiate_live(&b, &[offer(&unpub)], &[offer(&unpub)], &[requirement()], d()),
+        Err(Error::UnsupportedProtocol { .. })
+    ));
+
+    // Only retired mutual offer yields Error::Retired.
+    let err = r
+        .negotiate_live(&b, &[offer(&high)], &[offer(&high)], &[requirement()], d())
+        .unwrap_err();
+    assert!(matches!(err, Error::Retired));
+    assert_eq!(err.code(), "retired");
+
+    // Digest mismatch on retired version still takes precedence over Retired.
+    let mut bad_high = offer(&high);
+    bad_high.identity.sha256 = digest(b"tampered-high");
+    assert!(matches!(
+        r.negotiate_live(&b, &[offer(&high)], &[bad_high], &[requirement()], d()),
+        Err(Error::DigestMismatch)
+    ));
+
+    // Active low lacking required cap + retired high having required cap -> Retired.
+    let mut cap_req = requirement();
+    cap_req.capabilities.insert("deadline".into());
+    let mut high_with_cap = offer(&high);
+    high_with_cap.capabilities.insert("deadline".into());
+    let offers = vec![offer(&low), high_with_cap];
+    let err = r
+        .negotiate_live(&b, &offers, &offers, &[cap_req], d())
+        .unwrap_err();
+    assert!(matches!(err, Error::Retired));
+    assert_eq!(err.code(), "retired");
 }

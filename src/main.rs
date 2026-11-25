@@ -186,16 +186,7 @@ fn online<T: Transport>(a: &Args, client: Client<T>, d: Deadline) -> Result<Valu
                 None => registry.resolve(a.val("--id")?, a.version()?, a.opt("--digest"), d)?,
             };
             if a.opt("--require-live-catalogue").is_some() {
-                let h = registry.catalogue(a.val("--id")?, d)?;
-                let e = h
-                    .catalogue
-                    .versions
-                    .iter()
-                    .find(|e| e.identity == r.document.identity)
-                    .ok_or(Error::DocumentUnavailable)?;
-                r.catalogue_revision = Some(h.revision);
-                r.freshness = "live_catalogue".into();
-                r.retirement_status = if e.retired { "retired" } else { "active" }.into();
+                registry.verify_live_catalogue(&mut r, d)?;
             }
             serde_json::to_value(r)?
         }
@@ -258,6 +249,10 @@ fn run() -> Result<Value> {
         let client =
             Client::connect_pipe(Path::new(pipe), options, d.local).map_err(store_error)?;
         return online(&a, client, d);
+    }
+    #[cfg(not(windows))]
+    if a.opt("--pipe").is_some() {
+        return Err(Error::Invalid("named pipes require Windows"));
     }
     Err(Error::RegistryUnavailable)
 }
