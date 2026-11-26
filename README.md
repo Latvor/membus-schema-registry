@@ -1,5 +1,8 @@
 # membus-schema-registry
 
+> [!IMPORTANT]
+> **Archived:** Standalone `membus-schema-registry` is archived. Offline schema negotiation is self-contained in consumers, and online collection cataloging is handled by `membus` v2 `CollectionCatalog` (`CF_META`). The `bundles/` schema assets are preserved in place for historical and consumer reference.
+
 Immutable schema and protocol documents plus negotiation library and CLI over membus keys
 
 Rust library and `schema` CLI for bounded document storage and exact-identity
