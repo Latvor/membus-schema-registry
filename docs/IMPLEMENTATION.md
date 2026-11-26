@@ -12,7 +12,7 @@ a runtime handshake definition, capability offer, acceptance record or store
 publication. Its `protocol` names the existing library/CLI result envelope
 `membus.schema-registry/1`, with major 1 and minor 0; it does not introduce a
 second negotiation protocol. `Cargo.toml` and `Cargo.lock` pin the shared membus
-SDK to `6ddda67ad9558282b2c76a14181acf24ed42fdee`. That dependency identity alone
+SDK to `767e078aebf2f584e464c6e87bf296267125e3cc`. That dependency identity alone
 does not qualify a running resident, its retention policy or its installation.
 
 The frozen release bundle contains the
