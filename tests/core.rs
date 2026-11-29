@@ -350,19 +350,26 @@ fn leaf_before_catalogue_reconciles_without_second_leaf_write() {
     };
     assert!(r.publish(&a, 0, "first", &policy(), d()).is_err());
     assert_eq!(r.store.writes, 1);
-    assert_eq!(
-        r.resolve(
+    let mut resolved = r
+        .resolve(
             &a.identity.family,
             a.identity.version,
             Some(&a.identity.sha256),
-            d()
+            d(),
         )
-        .unwrap()
-        .document,
-        a
-    );
+        .unwrap();
+    assert_eq!(resolved.document, a);
+    assert_eq!(resolved.catalogue_revision, None);
+    assert_eq!(resolved.retirement_status, "unknown");
+    assert!(matches!(
+        r.verify_live_catalogue(&mut resolved, d()),
+        Err(Error::DocumentUnavailable)
+    ));
     r.store.fail_catalogue = false;
     let p = r.publish(&a, 0, "repair", &policy(), d()).unwrap();
+    r.verify_live_catalogue(&mut resolved, d()).unwrap();
+    assert_eq!(resolved.catalogue_revision, Some(p.catalogue_revision));
+    assert_eq!(resolved.retirement_status, "active");
     assert_eq!(r.store.writes, 2);
     r.publish(&a, p.catalogue_revision, "duplicate", &policy(), d())
         .unwrap();
