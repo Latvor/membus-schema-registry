@@ -109,7 +109,7 @@ pub fn hex(bytes: &[u8]) -> String {
         .collect()
 }
 fn unhex(s: &str) -> Result<Vec<u8>> {
-    if s.len() % 2 != 0
+    if s.len() & 1 != 0
         || !s
             .bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
