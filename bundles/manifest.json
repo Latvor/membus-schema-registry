@@ -255,6 +255,186 @@
       "file": "router-contracts-v2.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.research-study",
+        "sha256": "63ad9c5879120d95e9e0545931630329de1e48ab9c230c377146dfe9da88f887",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.research-study/v1"
+      },
+      "source_ref": "graph:oulipoly-research-studies:gh13-type-study#sha256=70eac6ba4978cb86be3f34c5ea42795a0cf3695a6c791a72e6e9beb8a6fef98f",
+      "file": "research-study-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.research-assumption",
+        "sha256": "dbef605a87c249a06db26e3f74c0e13264d32b992821c5f19b9942989f05e31d",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.research-assumption/v1"
+      },
+      "source_ref": "graph:oulipoly-research-studies:gh13-type-assumption#sha256=a3862d199867f8e749b414518354f0a17a42989a1561844764117b0fa7a0f195",
+      "file": "research-assumption-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.research-hypothesis",
+        "sha256": "ca4806df069f0d2c07439592f81f2400e8f1fc794732dc0a84d9993051ce5d14",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.research-hypothesis/v1"
+      },
+      "source_ref": "graph:oulipoly-research-studies:gh13-type-hypothesis#sha256=a373ae1ae05a886eff9d50056c5d3b460ce7e767b7925f9a5ee6e9f3b0ebc59c",
+      "file": "research-hypothesis-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.research-argument",
+        "sha256": "b9f67f841145c41b0531b67fe076158d1b231a8fa6e4158162b53676f73004bd",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.research-argument/v1"
+      },
+      "source_ref": "graph:oulipoly-research-studies:gh13-type-argument#sha256=f23f8a31b927fc0844be1cd910d0ace32a7666a7173456855081b1dcc70c41ca",
+      "file": "research-argument-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.research-evidence",
+        "sha256": "a6af95f5b2b8a5d77df457fd1abfcd9e34d9730f43438ecd5e14273bcca6ff14",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.research-evidence/v1"
+      },
+      "source_ref": "graph:oulipoly-research-studies:gh13-type-evidence#sha256=0ee3be1812f73c44c7e8390a6049db57ae8e8a4ead4082093f955eb0c6afafa9",
+      "file": "research-evidence-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.research-counterargument",
+        "sha256": "a19f52154898cd0916181a6a02cbe31cbd65b93e67ce526cd42e4d9e43e631cb",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.research-counterargument/v1"
+      },
+      "source_ref": "graph:oulipoly-research-studies:gh13-type-counterargument#sha256=aedb0220d28d577db98f04d7e1859b429b046e66dbf93f688b22174e3441eb1e",
+      "file": "research-counterargument-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.research-lemma",
+        "sha256": "7ca60e542ba9e0f39822879d9c71ad0147b5528bbaba8a79548cc730eed5e5ca",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.research-lemma/v1"
+      },
+      "source_ref": "graph:oulipoly-research-studies:gh13-type-lemma#sha256=e92511a1adbd0f1d8e817da538a084ef7d268f09178fa8e4ea6cc15880e19110",
+      "file": "research-lemma-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.research-theorem",
+        "sha256": "ee66eef7651040b9e8307da5f9495cb0d2a6e322314e611f07d6bdab19f09b7b",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.research-theorem/v1"
+      },
+      "source_ref": "graph:oulipoly-research-studies:gh13-type-theorem#sha256=864f4804c84f29d6042a480f310afefe4acb68f10064ee359a18393481a20cb1",
+      "file": "research-theorem-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.research-proof",
+        "sha256": "6749476acc2d1c61130e2beed15d750e384bfaeae82da92fff0541d434e1c5ab",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.research-proof/v1"
+      },
+      "source_ref": "graph:oulipoly-research-studies:gh13-type-proof#sha256=091393007fde82ab4dd9e157ba1e4b3a6fb837b47fb861dae1eaf053966076b0",
+      "file": "research-proof-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.research-conclusion",
+        "sha256": "527daa2464a82b8795b0f8c4e5f1fbb5b8ef09b58c2a40d52a5f263a09069ce6",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.research-conclusion/v1"
+      },
+      "source_ref": "graph:oulipoly-research-studies:gh13-type-conclusion#sha256=eb07e7898e3f625e1d27148ad9bad7b6dcb076a1f854b96d260dde2f8754539a",
+      "file": "research-conclusion-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.research-open-question",
+        "sha256": "c279abc7aa692d895a39bf49204012cfba0691854a57dacc5b4319c7e8a44055",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.research-open-question/v1"
+      },
+      "source_ref": "graph:oulipoly-research-studies:gh13-type-open_question#sha256=56f1f5509e924b8e350235ea2ff66fc5a3716877b2fde33df2297754e2e19980",
+      "file": "research-open-question-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "oulipoly.graph-health-label",
+        "sha256": "734493fa938cd2427780b789911f2384cc1fe6a36e7dbf0707cc8a019246199c",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "oulipoly.graph-health-label/v1"
+      },
+      "source_ref": "graph:oulipoly-research-studies:gh13-taxonomy#sha256=9a68ce2590655d9205963c2fc4ae8ee0bb01d1adb1962bd01a0f2b7f2d066a81",
+      "file": "graph-health-label-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
     }
   ]
 }

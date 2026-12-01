@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "oulipoly.research-lemma/v1",
+  "title": "Research lemma",
+  "description": "Content of a native lemma record. One intermediate proposition established within stated premises.",
+  "type": "object",
+  "properties": {
+    "statement": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "edge_types": {
+      "description": "Directed local references. The graph resolves target kinds and verifies topology.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "properties": {
+          "predicate": {
+            "type": "string",
+            "pattern": "^[a-z]",
+            "not": {
+              "pattern": "[^a-z0-9_-]"
+            }
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "not": {
+              "pattern": "[^A-Za-z0-9_-]"
+            }
+          }
+        },
+        "required": [
+          "predicate",
+          "target"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "statement"
+  ]
+}

@@ -122,15 +122,16 @@ fn bundle_verifies_once_and_tampered_release_refuses_reload() {
         path::PathBuf,
         time::{SystemTime, UNIX_EPOCH},
     };
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("var/bundle-tests")
-        .join(
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-                .to_string(),
-        );
+    let scratch = std::env::var_os("EVAL_LAUNCHER_SCRATCH")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("var"));
+    let root = scratch.join("bundle-tests").join(
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+            .to_string(),
+    );
     fs::create_dir_all(&root).unwrap();
     let a = doc(0, b"original\n");
     let manifest = Manifest {
@@ -248,7 +249,7 @@ fn release_bundle_pins_exact_definitions_without_advertising() {
         "/bundles"
     )))
     .unwrap();
-    assert_eq!(b.identities().count(), 17);
+    assert_eq!(b.identities().count(), 29);
     assert!(!b.identities().any(|i| i.family == "membus.request-ack"));
     let kv: Vec<_> = b.identities().filter(|i| i.family == "membus.kv").collect();
     assert_eq!(kv.len(), 1);
@@ -310,6 +311,39 @@ fn release_bundle_pins_exact_definitions_without_advertising() {
             object.remove("$comment");
         }
         assert_eq!(old, new);
+    }
+}
+
+#[test]
+fn research_and_graph_health_schemas_resolve_independently() {
+    let bundle = Bundle::load(std::path::Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/bundles"
+    )))
+    .unwrap();
+    for name in [
+        "research-study",
+        "research-assumption",
+        "research-hypothesis",
+        "research-argument",
+        "research-evidence",
+        "research-counterargument",
+        "research-lemma",
+        "research-theorem",
+        "research-proof",
+        "research-conclusion",
+        "research-open-question",
+        "graph-health-label",
+    ] {
+        let family = format!("oulipoly.{name}");
+        let document = bundle
+            .exact(&family, Version { major: 1, minor: 0 }, None)
+            .unwrap()
+            .unwrap_or_else(|| panic!("missing schema {family}"));
+        assert_eq!(document.content_kind, "application/json");
+        assert_eq!(document.identity.wire_id, format!("{family}/v1"));
+        let schema: serde_json::Value = serde_json::from_slice(&document.bytes).unwrap();
+        assert_eq!(schema["$id"], document.identity.wire_id);
     }
 }
 #[test]

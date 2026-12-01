@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "oulipoly.graph-health-label/v1",
+  "title": "Graph Health structural label",
+  "description": "Structural classification of a graph record.",
+  "type": "string",
+  "enum": [
+    "healthy_composed",
+    "overladen_god_node",
+    "giant_research_report",
+    "hollow_file_pointer"
+  ]
+}

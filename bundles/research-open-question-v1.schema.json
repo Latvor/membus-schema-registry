@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "oulipoly.research-open-question/v1",
+  "title": "Research open question",
+  "description": "Content of a native open_question record. One unresolved distinction with an observation that could settle it.",
+  "type": "object",
+  "properties": {
+    "question": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "statement": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "edge_types": {
+      "description": "Directed local references. The graph resolves target kinds and verifies topology.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "properties": {
+          "predicate": {
+            "type": "string",
+            "pattern": "^[a-z]",
+            "not": {
+              "pattern": "[^a-z0-9_-]"
+            }
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "not": {
+              "pattern": "[^A-Za-z0-9_-]"
+            }
+          }
+        },
+        "required": [
+          "predicate",
+          "target"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "anyOf": [
+    {
+      "required": [
+        "question"
+      ]
+    },
+    {
+      "required": [
+        "statement"
+      ]
+    }
+  ]
+}
