@@ -1,8 +1,8 @@
 use membus::client::{Client, Deadline, Options, Transport};
-use schema_registry::{registry::*, sdk::SdkStore, *};
+use schema_registry::{governance::*, registry::*, sdk::SdkStore, *};
 use serde_json::{json, Value};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     path::Path,
     time::{Duration, Instant},
 };
@@ -15,7 +15,7 @@ impl Args {
     fn parse() -> Result<Self> {
         let mut args = std::env::args().skip(1);
         let command = args.next().ok_or(Error::Invalid(
-            "expected publish/resolve/compatible/retire/negotiate",
+            "expected publish/resolve/compatible/retire/negotiate/verify-structure/check-edition",
         ))?;
         let mut values = BTreeMap::new();
         while let Some(flag) = args.next() {
@@ -63,6 +63,8 @@ impl Args {
                 "--required",
                 "--require-live-catalogue",
             ],
+            "verify-structure" => &["--records", "--system"],
+            "check-edition" => &["--current", "--proposed", "--require-predicates"],
             _ => return Err(Error::Invalid("unknown command")),
         };
         if values
@@ -201,8 +203,49 @@ fn online<T: Transport>(a: &Args, client: Client<T>, d: Deadline) -> Result<Valu
     };
     Ok(result)
 }
+/// Offline governance commands; `None` for commands that need the registry.
+fn governance(a: &Args) -> Result<Option<Value>> {
+    Ok(Some(match a.command.as_str() {
+        "verify-structure" => {
+            let records = parse_records(&read_bounded(
+                Path::new(a.val("--records")?),
+                MAX_GRAPH_INPUT,
+            )?)?;
+            let mut policy = StructurePolicy::default();
+            if let Some(system) = a.opt("--system") {
+                let system = SystemEdition::load(Path::new(system))?;
+                if let Some(v) = system.pin_violations.first() {
+                    return Err(Error::Invalid(v.code));
+                }
+                policy.vocabulary = Some(system.vocabulary());
+                policy.inverses = system.inverses();
+            }
+            serde_json::to_value(verify_structure(&records, &policy))?
+        }
+        "check-edition" => {
+            let required: BTreeSet<String> = a
+                .opt("--require-predicates")
+                .map(|s| {
+                    s.split(',')
+                        .filter(|p| !p.is_empty())
+                        .map(str::to_string)
+                        .collect()
+                })
+                .unwrap_or_default();
+            serde_json::to_value(check_edition_migration(
+                &SystemEdition::load(Path::new(a.val("--current")?))?,
+                &SystemEdition::load(Path::new(a.val("--proposed")?))?,
+                &required,
+            ))?
+        }
+        _ => return Ok(None),
+    }))
+}
 fn run() -> Result<Value> {
     let a = Args::parse()?;
+    if let Some(report) = governance(&a)? {
+        return Ok(report);
+    }
     if a.opt("--require-live-catalogue").is_none() {
         match a.command.as_str() {
             "negotiate" => {
@@ -258,7 +301,13 @@ fn run() -> Result<Value> {
 }
 fn main() {
     match run() {
-        Ok(v) => println!("{v}"),
+        // A governance report that found violations is printed and exits 2.
+        Ok(v) => {
+            println!("{v}");
+            if v.get("ok") == Some(&Value::Bool(false)) {
+                std::process::exit(2)
+            }
+        }
         Err(e) => {
             let scope = match &e {
                 Error::RequiredAbsent { family, capability } => {

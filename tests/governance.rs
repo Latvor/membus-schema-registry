@@ -1,0 +1,518 @@
+use schema_registry::{digest, governance::*, Error};
+use serde_json::{json, Map, Value};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::PathBuf,
+};
+
+fn record(id: &str, relations: &[(&str, &str, Option<Value>)]) -> RecordRelations {
+    RecordRelations {
+        id: id.into(),
+        relations: relations
+            .iter()
+            .map(|(relation, target, metadata)| Relation {
+                relation: (*relation).into(),
+                target: (*target).into(),
+                metadata: metadata.as_ref().map(|m| m.as_object().unwrap().clone()),
+            })
+            .collect(),
+    }
+}
+fn part(target: &str) -> (&str, &str, Option<Value>) {
+    (HAS_PART, target, Some(json!({"inverse": PART_OF})))
+}
+fn codes(r: &StructureReport) -> Vec<&'static str> {
+    r.violations.iter().map(|v| v.code).collect()
+}
+
+#[test]
+fn single_directed_partonomy_passes() {
+    let records = vec![
+        record("parent", &[part("child-a"), part("child-b")]),
+        record("child-a", &[part("leaf"), ("depends-on", "child-b", None)]),
+        record("child-b", &[]),
+        record("leaf", &[]),
+    ];
+    let r = verify_structure(&records, &StructurePolicy::default());
+    assert!(r.ok, "{r:?}");
+    assert_eq!((r.nodes, r.edges, r.structural_edges), (4, 4, 3));
+    assert!(r.sccs.is_empty());
+}
+
+#[test]
+fn reverse_child_to_parent_edge_is_an_scc_hazard() {
+    let records = vec![
+        record("parent", &[part("child")]),
+        record("child", &[("belongs-to-goal", "parent", None)]),
+    ];
+    let r = verify_structure(&records, &StructurePolicy::default());
+    assert!(!r.ok);
+    assert_eq!(codes(&r), ["reverse-edge"]);
+    assert_eq!(r.violations[0].subject, "child -> parent");
+    assert_eq!(r.sccs, [vec!["child".to_string(), "parent".to_string()]]);
+}
+
+#[test]
+fn mutual_has_part_is_reported_once() {
+    let records = vec![record("a", &[part("b")]), record("b", &[part("a")])];
+    let r = verify_structure(&records, &StructurePolicy::default());
+    assert_eq!(codes(&r), ["reverse-edge"]);
+}
+
+#[test]
+fn inverse_label_is_metadata_only() {
+    let records = vec![
+        record("child", &[(PART_OF, "parent", None)]),
+        record("parent", &[]),
+    ];
+    let r = verify_structure(&records, &StructurePolicy::default());
+    assert_eq!(codes(&r), ["inverse-as-predicate"]);
+
+    let mislabeled = vec![record(
+        "parent",
+        &[(HAS_PART, "child", Some(json!({"inverse": "contains"})))],
+    )];
+    let r = verify_structure(&mislabeled, &StructurePolicy::default());
+    assert_eq!(codes(&r), ["inverse-label-mismatch"]);
+
+    // An edge with no metadata is still a valid single-directed edge.
+    let bare = vec![record("parent", &[(HAS_PART, "child", None)])];
+    assert!(verify_structure(&bare, &StructurePolicy::default()).ok);
+}
+
+#[test]
+fn self_part_duplicates_and_long_cycles_are_refused() {
+    let r = verify_structure(&[record("x", &[part("x")])], &StructurePolicy::default());
+    assert_eq!(codes(&r), ["self-part"]);
+
+    let r = verify_structure(
+        &[record("p", &[part("c"), part("c")])],
+        &StructurePolicy::default(),
+    );
+    assert_eq!(codes(&r), ["duplicate-edge"]);
+
+    let records = vec![
+        record("a", &[part("b")]),
+        record("b", &[part("c")]),
+        record("c", &[("refines", "a", None)]),
+    ];
+    let r = verify_structure(&records, &StructurePolicy::default());
+    assert_eq!(codes(&r), ["structural-cycle"]);
+    assert_eq!(r.violations[0].subject, "a, b, c");
+
+    // A cycle with no structural edge is reported as a component, not refused.
+    let records = vec![
+        record("a", &[("refines", "b", None)]),
+        record("b", &[("supports", "c", None)]),
+        record("c", &[("refines", "a", None)]),
+    ];
+    let r = verify_structure(&records, &StructurePolicy::default());
+    assert!(r.ok);
+    assert_eq!(r.sccs.len(), 1);
+}
+
+#[test]
+fn vocabulary_policy_refuses_undeclared_predicates() {
+    let policy = StructurePolicy {
+        vocabulary: Some(["depends-on".to_string()].into()),
+        ..StructurePolicy::default()
+    };
+    let r = verify_structure(&[record("p", &[part("c")])], &policy);
+    assert_eq!(codes(&r), ["undeclared-predicate"]);
+    let r = verify_structure(&[record("p", &[("depends-on", "c", None)])], &policy);
+    assert!(r.ok);
+}
+
+#[test]
+fn duplicate_record_ids_and_input_shapes() {
+    let r = verify_structure(
+        &[record("a", &[]), record("a", &[])],
+        &StructurePolicy::default(),
+    );
+    assert_eq!(codes(&r), ["duplicate-record"]);
+    let array = br#"[{"id":"p","kind":"cw-task","content":{},"relations":[{"relation":"has-part","target":"c","metadata":null}]}]"#;
+    let wrapped = br#"{"records":[{"id":"p","relations":[{"relation":"has-part","target":"c"}]}]}"#;
+    assert_eq!(
+        parse_records(array).unwrap(),
+        parse_records(wrapped).unwrap()
+    );
+    assert!(matches!(parse_records(b"{}"), Err(Error::Invalid(_))));
+}
+
+#[test]
+fn deep_chains_do_not_recurse() {
+    let n = 200_000;
+    let records: Vec<_> = (0..n)
+        .map(|i| {
+            let target = format!("n{}", i + 1);
+            RecordRelations {
+                id: format!("n{i}"),
+                relations: vec![Relation {
+                    relation: HAS_PART.into(),
+                    target,
+                    metadata: None,
+                }],
+            }
+        })
+        .collect();
+    let r = verify_structure(&records, &StructurePolicy::default());
+    assert!(r.ok);
+    assert_eq!(r.nodes, n + 1);
+}
+
+// ---------------------------------------------------------------- editions
+
+#[test]
+fn binding_digest_matches_the_wire_encoding() {
+    // Reference: sha256(json.dumps(s, sort_keys=True, ensure_ascii=False, indent=2) + "\n").
+    let schema = json!({"type":"object","additionalProperties":false,"required":["title","b"],
+        "properties":{"title":{"type":"string","minLength":1,"description":"Ünïcode — “quoted”\n"},
+        "b":{"enum":["x","y"],"type":"string"},"a":{"items":{},"type":"array"},
+        "n":{"maximum":10,"type":"integer"}}});
+    assert_eq!(
+        schema_binding_digest(&schema).unwrap(),
+        "4c08a9150ea86ccd2d2f0db2aacb6a7d5431ada765d9ef84ddfd7876c872255b"
+    );
+}
+
+#[test]
+fn edition_versions_order_numerically() {
+    let v = |s: Value| EditionVersion::parse(&s).unwrap();
+    assert!(v(json!("2.0.0")) > v(json!("1")));
+    assert!(v(json!("1.10")) > v(json!("1.9")));
+    assert_eq!(v(json!("2")), v(json!("2.0.0")));
+    assert_eq!(v(json!(3)), v(json!("3.0")));
+    for bad in [
+        json!("1.x"),
+        json!(""),
+        json!("1..2"),
+        json!(null),
+        json!(-1),
+    ] {
+        assert!(EditionVersion::parse(&bad).is_none(), "{bad}");
+    }
+}
+
+struct Fixture {
+    files: BTreeMap<String, Vec<u8>>,
+}
+impl Fixture {
+    fn new() -> Self {
+        Self {
+            files: BTreeMap::new(),
+        }
+    }
+    fn domain(&mut self, path: &str, domain: Value) -> Value {
+        let bytes = serde_json::to_vec_pretty(&domain).unwrap();
+        let pin = json!({"path": path, "sha256": digest(&bytes)});
+        self.files.insert(path.into(), bytes);
+        pin
+    }
+    fn system(&self, pins: &[Value], bindings: Value, extra: Value) -> SystemEdition {
+        let mut doc = json!({
+            "format": "g60-agent-system/0.1",
+            "instance_id": "ws",
+            "backend": {"type": "membus-v2", "namespace": "ws", "mode": "primary"},
+            "store_schema": "managed-ai-store/1",
+            "core_version": "0.4.2",
+            "domains": pins,
+            "schema_bindings": bindings,
+        });
+        for (k, v) in extra.as_object().unwrap() {
+            doc[k] = v.clone();
+        }
+        let doc: Map<String, Value> = doc.as_object().unwrap().clone();
+        SystemEdition::resolve(PathBuf::from("system.json"), doc, |p| {
+            self.files.get(p).cloned().ok_or(Error::DocumentUnavailable)
+        })
+    }
+}
+fn task_schema() -> Value {
+    json!({"type":"object","additionalProperties":false,"required":["title"],
+        "properties":{"title":{"type":"string","minLength":1},
+        "state":{"type":"string","enum":["open","done"]}}})
+}
+fn domain(id: &str, version: Value, predicates: &[&str], schema: Value) -> Value {
+    json!({"format":"managed-ai-domain/1","id":id,"version":version,
+        "relation_vocabulary":{"predicates":predicates,"provenance_self_loop_relations":[]},
+        "schemas":{"cw-task": schema}})
+}
+fn bind(schema: &Value) -> Value {
+    json!({"cw-task": schema_binding_digest(schema).unwrap()})
+}
+fn none() -> BTreeSet<String> {
+    BTreeSet::new()
+}
+fn vcodes(r: &EditionReport) -> Vec<&'static str> {
+    r.violations.iter().map(|v| v.code).collect()
+}
+
+#[test]
+fn has_part_edition_upgrade_is_accepted() {
+    let mut f = Fixture::new();
+    let old = task_schema();
+    let mut new = task_schema();
+    new["properties"]["state"]["enum"] = json!(["open", "done", "blocked"]);
+    new["properties"]["parts"] = json!({"type":"array","items":{"type":"string"}});
+    let a = f.domain(
+        "v1/domain.json",
+        domain("work", json!("1"), &["depends-on"], old.clone()),
+    );
+    let b = f.domain(
+        "v2/domain.json",
+        domain(
+            "work",
+            json!("2.0.0"),
+            &["depends-on", HAS_PART],
+            new.clone(),
+        ),
+    );
+    let current = f.system(&[a], bind(&old), json!({}));
+    let proposed = f.system(&[b], bind(&new), json!({"core_version": "0.5.0"}));
+    let r = check_edition_migration(&current, &proposed, &[HAS_PART.to_string()].into());
+    assert!(r.ok, "{:#?}", r.violations);
+    assert_eq!(r.domains[0].change, "upgraded");
+    assert_eq!(r.added_predicates, [HAS_PART]);
+    assert_eq!(r.rebound_kinds, ["cw-task"]);
+    assert_eq!(r.structural_predicates_governed, [HAS_PART]);
+}
+
+#[test]
+fn unchanged_edition_is_accepted_and_requirement_is_enforced() {
+    let mut f = Fixture::new();
+    let s = task_schema();
+    let a = f.domain(
+        "d.json",
+        domain("work", json!("1"), &["depends-on"], s.clone()),
+    );
+    let sys = f.system(&[a], bind(&s), json!({}));
+    let r = check_edition_migration(&sys, &sys, &none());
+    assert!(r.ok, "{:#?}", r.violations);
+    assert_eq!(r.domains[0].change, "unchanged");
+    let r = check_edition_migration(&sys, &sys, &[HAS_PART.to_string()].into());
+    assert_eq!(vcodes(&r), ["required-predicate-missing"]);
+}
+
+#[test]
+fn pins_must_verify() {
+    let mut f = Fixture::new();
+    let s = task_schema();
+    let a = f.domain("d.json", domain("work", json!("1"), &[], s.clone()));
+    let current = f.system(std::slice::from_ref(&a), bind(&s), json!({}));
+    let mut forged = a.clone();
+    forged["sha256"] = json!("0".repeat(64));
+    let missing = json!({"path": "gone.json", "sha256": "0".repeat(64)});
+    let proposed = f.system(&[forged, missing], bind(&s), json!({}));
+    let r = check_edition_migration(&current, &proposed, &none());
+    let c = vcodes(&r);
+    assert!(c.contains(&"pin-digest-mismatch"), "{c:?}");
+    assert!(c.contains(&"pin-unreadable"), "{c:?}");
+    assert!(c.contains(&"domain-removed"), "{c:?}");
+    assert!(c.contains(&"binding-unresolved"), "{c:?}");
+}
+
+#[test]
+fn dropping_or_rewinding_editions_is_refused() {
+    let mut f = Fixture::new();
+    let s = task_schema();
+    let v2 = f.domain(
+        "v2.json",
+        domain("work", json!("2"), &["depends-on", "refines"], s.clone()),
+    );
+    let v1 = f.domain(
+        "v1.json",
+        domain("work", json!("1"), &["depends-on", "refines"], s.clone()),
+    );
+    let v2b = f.domain(
+        "v2b.json",
+        domain("work", json!("2.0"), &["depends-on"], s.clone()),
+    );
+    let other = f.domain("o.json", domain("other", json!("1"), &[], s.clone()));
+    let current = f.system(&[v2.clone(), other], bind(&s), json!({}));
+
+    let r = check_edition_migration(&current, &f.system(&[v1], bind(&s), json!({})), &none());
+    let c = vcodes(&r);
+    assert!(
+        c.contains(&"domain-downgraded") && c.contains(&"domain-removed"),
+        "{c:?}"
+    );
+
+    let r = check_edition_migration(
+        &f.system(&[v2], bind(&s), json!({})),
+        &f.system(&[v2b], bind(&s), json!({})),
+        &none(),
+    );
+    assert_eq!(vcodes(&r), ["edition-rewritten", "predicate-removed"]);
+}
+
+#[test]
+fn identity_fields_are_frozen_and_versions_monotonic() {
+    let mut f = Fixture::new();
+    let s = task_schema();
+    let a = f.domain("d.json", domain("work", json!("1"), &[], s.clone()));
+    let current = f.system(std::slice::from_ref(&a), bind(&s), json!({}));
+    let proposed = f.system(
+        &[a],
+        bind(&s),
+        json!({"backend": {"type": "membus-v2", "namespace": "elsewhere", "mode": "primary"},
+               "core_version": "0.4.1", "selection_account": "free text may change"}),
+    );
+    let r = check_edition_migration(&current, &proposed, &none());
+    assert_eq!(vcodes(&r), ["frozen-field-changed", "version-regressed"]);
+    assert_eq!(r.violations[0].subject, "backend");
+}
+
+#[test]
+fn inverse_label_may_not_be_declared() {
+    let mut f = Fixture::new();
+    let s = task_schema();
+    let a = f.domain("a.json", domain("work", json!("1"), &[], s.clone()));
+    let b = f.domain(
+        "b.json",
+        domain("work", json!("2"), &[HAS_PART, PART_OF], s.clone()),
+    );
+    let r = check_edition_migration(
+        &f.system(&[a], bind(&s), json!({})),
+        &f.system(&[b], bind(&s), json!({})),
+        &none(),
+    );
+    assert_eq!(vcodes(&r), ["inverse-declared-as-predicate"]);
+
+    // A domain may declare further structural inverses for its own predicates.
+    let mut d = domain("work", json!("3"), &["contains-step"], s.clone());
+    d["relation_vocabulary"]["inverses"] =
+        json!({"contains-step": "step-of", "has-member": "member-of"});
+    let c = f.domain("c.json", d);
+    let a = f.domain("a.json", domain("work", json!("1"), &[], s.clone()));
+    let proposed = f.system(&[c], bind(&s), json!({}));
+    let r = check_edition_migration(&f.system(&[a], bind(&s), json!({})), &proposed, &none());
+    assert_eq!(vcodes(&r), ["inverse-without-predicate"]);
+    assert_eq!(proposed.inverses()["contains-step"], "step-of");
+}
+
+#[test]
+fn bindings_must_resolve_and_stay_compatible() {
+    let mut f = Fixture::new();
+    let old = task_schema();
+    let a = f.domain("a.json", domain("work", json!("1"), &[], old.clone()));
+    let current = f.system(&[a], bind(&old), json!({}));
+
+    let mut stricter = task_schema();
+    stricter["required"] = json!(["title", "state"]);
+    stricter["properties"]["state"]["enum"] = json!(["open"]);
+    stricter["properties"]["title"]["minLength"] = json!(3);
+    stricter["properties"]
+        .as_object_mut()
+        .unwrap()
+        .remove("state");
+    let b = f.domain("b.json", domain("work", json!("2"), &[], stricter.clone()));
+    let r = check_edition_migration(
+        &current,
+        &f.system(&[b], bind(&stricter), json!({})),
+        &none(),
+    );
+    let details: Vec<_> = r
+        .violations
+        .iter()
+        .map(|v| (v.code, v.detail.as_str()))
+        .collect();
+    assert_eq!(
+        details,
+        [
+            (
+                "schema-incompatible",
+                "$.properties.title.minLength: raises a lower bound"
+            ),
+            (
+                "schema-incompatible",
+                "$.properties: removes property 'state' while additionalProperties is false"
+            ),
+            (
+                "schema-incompatible",
+                "$.required: adds required field 'state'"
+            ),
+        ]
+    );
+
+    let c = f.domain("c.json", domain("work", json!("2"), &[], old.clone()));
+    let wrong = json!({"cw-task": "0".repeat(64)});
+    let r = check_edition_migration(
+        &current,
+        &f.system(std::slice::from_ref(&c), wrong, json!({})),
+        &none(),
+    );
+    assert_eq!(vcodes(&r), ["binding-digest-mismatch"]);
+    let r = check_edition_migration(&current, &f.system(&[c], json!({}), json!({})), &none());
+    assert_eq!(vcodes(&r), ["binding-removed"]);
+}
+
+#[test]
+fn schema_superset_rules() {
+    let check = |old: Value, new: Value| {
+        let mut out = Vec::new();
+        schema_accepts_superset(&old, &new, "$", &mut out);
+        out
+    };
+    assert!(check(json!({"type":"string"}), json!({"type":["string","null"]})).is_empty());
+    assert!(check(
+        json!({"type":"string","pattern":"a"}),
+        json!({"type":"string"})
+    )
+    .is_empty());
+    assert!(check(
+        json!({"maxLength":5}),
+        json!({"maxLength":9,"description":"x"})
+    )
+    .is_empty());
+    assert!(check(
+        json!({"anyOf":[{"type":"string"}]}),
+        json!({"anyOf":[{"type":"string"},{"type":"null"}]})
+    )
+    .is_empty());
+    assert_eq!(
+        check(json!({"type":"string"}), json!({"type":"integer"})).len(),
+        1
+    );
+    assert_eq!(
+        check(
+            json!({"type":"object"}),
+            json!({"type":"object","additionalProperties":false})
+        )
+        .len(),
+        1
+    );
+    assert_eq!(
+        check(
+            json!({"type":"string"}),
+            json!({"type":"string","pattern":"a"})
+        )
+        .len(),
+        1
+    );
+    assert_eq!(
+        check(
+            json!({"items":{"type":"string"}}),
+            json!({"items":{"type":"integer"}})
+        )
+        .len(),
+        1
+    );
+    assert_eq!(check(json!({"maximum":5}), json!({"maximum":4})).len(), 1);
+}
+
+#[test]
+fn requirements_and_ambiguity() {
+    let mut f = Fixture::new();
+    let s = task_schema();
+    let mut needs = domain("tools", json!("1"), &[], s.clone());
+    needs["requires_domains"] = json!(["research"]);
+    let mut other = task_schema();
+    other["required"] = json!([]);
+    let a = f.domain("a.json", needs);
+    let b = f.domain("b.json", domain("work", json!("1"), &[], other));
+    let sys = f.system(&[a, b], json!({}), json!({}));
+    let r = check_edition_migration(&sys, &sys, &none());
+    let c = vcodes(&r);
+    assert!(c.contains(&"requirement-unsatisfied"), "{c:?}");
+    assert!(c.contains(&"schema-ambiguous"), "{c:?}");
+}

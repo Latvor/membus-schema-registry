@@ -184,6 +184,32 @@ option; qualification uses owned local named pipes.
   --expected-catalog REV --reason TEXT --operation-id ID
   --kv-nonexpiring-definition HEX` requires an endpoint and changes catalogue
   state only.
+- `schema verify-structure --records FILE [--system SYSTEM_JSON]` is offline.
+  FILE holds a JSON array of stored records, or `{"records": [...]}`; only each
+  record's `id` and `relations` (`relation`, `target`, optional `metadata`) are
+  read. A structural predicate (`has-part`, plus any a selected domain declares
+  under `relation_vocabulary.inverses`) is stored once, parent -> child. Its
+  inverse label (`part-of`) may appear only as `metadata.inverse`. The report
+  refuses a stored inverse label, a mismatched `metadata.inverse`, a self-part,
+  a duplicate structural edge, any stored child -> parent edge (a two-node
+  strongly connected component) and any larger cycle through a structural edge.
+  It lists every component of two or more nodes over all relations, so two runs
+  show whether a change adds a component. With `--system`, the pinned domain
+  editions are verified and every stored predicate must be declared by one.
+- `schema check-edition --current SYSTEM_JSON --proposed SYSTEM_JSON
+  [--require-predicates P1,P2]` is offline. It reads both workspace selections,
+  resolves each domain pin relative to its `system.json` and verifies its
+  SHA-256. The proposal is refused when it drops a domain, lowers or rewrites an
+  edition version, leaves a `requires_domains` entry unselected, removes a
+  predicate, declares a structural inverse label as a predicate, removes a
+  schema binding, binds a digest that is not the canonical encoding of the
+  selected schema (sorted keys, two-space indent, trailing newline), or re-binds
+  a kind to a schema that may reject a record the old schema accepted. Only
+  `domains`, `schema_bindings`, `catalogues`, `selection_account` and the
+  non-decreasing `core_version` and `app_version` may change.
+
+Both governance commands print a report with `ok` and sorted `violations`
+(`code`, `subject`, `detail`) and exit 2 when `ok` is false.
 
 The typed Rust interfaces are the authoritative supported API. Harness/request
 carrier owners still supply tested offers, fixed bootstrap decoding and actual

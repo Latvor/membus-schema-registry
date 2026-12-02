@@ -1,4 +1,5 @@
 //! Immutable definitions and exact-identity negotiation. See docs/IMPLEMENTATION.md.
+pub mod governance;
 pub mod registry;
 pub mod sdk;
 
