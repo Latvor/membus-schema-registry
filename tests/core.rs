@@ -249,7 +249,7 @@ fn release_bundle_pins_exact_definitions_without_advertising() {
         "/bundles"
     )))
     .unwrap();
-    assert_eq!(b.identities().count(), 29);
+    assert_eq!(b.identities().count(), 33);
     assert!(!b.identities().any(|i| i.family == "membus.request-ack"));
     let kv: Vec<_> = b.identities().filter(|i| i.family == "membus.kv").collect();
     assert_eq!(kv.len(), 1);

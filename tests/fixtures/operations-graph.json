@@ -1,0 +1,195 @@
+{
+  "records": [
+    {
+      "id": "health-board",
+      "kind": "goal",
+      "content": {},
+      "relations": [
+        {"relation": "has-part", "target": "snap-2026-10", "metadata": {"inverse": "part-of"}},
+        {"relation": "has-part", "target": "snap-2026-11", "metadata": {"inverse": "part-of"}}
+      ]
+    },
+    {
+      "id": "snap-2026-10",
+      "kind": "scorecard-snapshot",
+      "content": {
+        "repository": "example/service",
+        "snapshot": "snap-2026-10",
+        "commit": "0123abc",
+        "recorded_at": "2026-10-31T23:00:00Z",
+        "axis_set": "wave-1",
+        "status": "partial",
+        "composite": {"score_bp": 7120, "grade": "C", "coverage": ["technical_debt", "regression_risk", "test_boundary_discipline"]},
+        "axes": {
+          "technical_debt": {"status": "scored", "score_bp": 6800, "grade": "D", "weight": 25, "factors": [{"factor": "oversized_modules", "penalty_bp": 3200}]},
+          "regression_risk": {"status": "scored", "score_bp": 7400, "grade": "C", "weight": 30},
+          "structural_graph": {"status": "insufficient_evidence", "score_bp": null, "grade": null, "weight": 25, "missing": [{"field": "graph"}]},
+          "test_boundary_discipline": {"status": "scored", "score_bp": 7100, "grade": "C", "weight": 20}
+        }
+      },
+      "relations": []
+    },
+    {
+      "id": "snap-2026-11",
+      "kind": "scorecard-snapshot",
+      "content": {
+        "repository": "example/service",
+        "snapshot": "snap-2026-11",
+        "label": "after module split",
+        "commit": "4567def",
+        "recorded_at": "2026-11-30T23:00:00Z",
+        "axis_set": "wave-1",
+        "status": "complete",
+        "composite": {"score_bp": 8650, "grade": "B", "coverage": ["technical_debt", "regression_risk", "structural_graph", "test_boundary_discipline"]},
+        "axes": {
+          "technical_debt": {"status": "scored", "score_bp": 8800, "grade": "B", "weight": 25},
+          "regression_risk": {"status": "scored", "score_bp": 8200, "grade": "B", "weight": 30},
+          "structural_graph": {"status": "scored", "score_bp": 9100, "grade": "A", "weight": 25},
+          "test_boundary_discipline": {"status": "scored", "score_bp": 8600, "grade": "B", "weight": 20}
+        },
+        "edge_types": [{"predicate": "supersedes", "target": "snap-2026-10"}]
+      },
+      "relations": [{"relation": "supersedes", "target": "snap-2026-10"}]
+    },
+    {
+      "id": "notices",
+      "kind": "goal",
+      "content": {},
+      "relations": [
+        {"relation": "has-part", "target": "msg-1", "metadata": {"inverse": "part-of"}},
+        {"relation": "has-part", "target": "msg-2", "metadata": {"inverse": "part-of"}},
+        {"relation": "has-part", "target": "sup-1", "metadata": {"inverse": "part-of"}}
+      ]
+    },
+    {
+      "id": "msg-1",
+      "kind": "comm-outbox-entry",
+      "content": {
+        "entry_id": "msg-1",
+        "channel": "mail",
+        "recipient_key": "3ec7a38c7695a510a42ab494f7e8be4bb2493295cfb9d24295b48e25ba15b5a2",
+        "content_ref": "d5e5f27df16cfe75dc3c2bb03cbdabd58ba5c29b5a51278513ff4fae0ba20923",
+        "idempotency_key": "notice-1:reader",
+        "transport": "smtp",
+        "adapter": "relay-1",
+        "created_at": "2026-11-30T09:00:00Z",
+        "max_attempts": 5,
+        "state": "delivered",
+        "suppression_check": {"checked_at": "2026-11-30T09:00:01Z", "outcome": "clear"},
+        "ledger": [
+          {"seq": 0, "at": "2026-11-30T09:00:00Z", "event": "enqueued"},
+          {"seq": 1, "at": "2026-11-30T09:00:01Z", "event": "suppression_checked"},
+          {"seq": 2, "at": "2026-11-30T09:00:02Z", "event": "dispatch_attempted", "attempt": 1},
+          {"seq": 3, "at": "2026-11-30T09:00:03Z", "event": "accepted_by_transport", "attempt": 1, "transport_ref": "250 queued as 7F2A"},
+          {"seq": 4, "at": "2026-11-30T09:00:09Z", "event": "delivered", "attempt": 1}
+        ]
+      },
+      "relations": []
+    },
+    {
+      "id": "msg-2",
+      "kind": "comm-outbox-entry",
+      "content": {
+        "entry_id": "msg-2",
+        "channel": "sms",
+        "recipient_key": "6996d2278bce937e8b1d7a8d296af499416cd631b563d526c3cbd93cab72be31",
+        "content_ref": "ac68f6aac15f5c7312d45f87e28eee1387c0676a525c89733bf2421450ed24e5",
+        "idempotency_key": "notice-1:phone",
+        "transport": "smpp",
+        "created_at": "2026-11-30T09:00:00Z",
+        "state": "suppressed",
+        "suppression_check": {"checked_at": "2026-11-30T09:00:01Z", "outcome": "suppressed", "suppression_id": "sup-1"},
+        "ledger": [
+          {"seq": 0, "at": "2026-11-30T09:00:00Z", "event": "enqueued"},
+          {"seq": 1, "at": "2026-11-30T09:00:01Z", "event": "suppression_checked", "detail": "recipient sent STOP"}
+        ],
+        "edge_types": [{"predicate": "suppressed-by", "target": "sup-1"}]
+      },
+      "relations": [{"relation": "suppressed-by", "target": "sup-1"}]
+    },
+    {
+      "id": "sup-1",
+      "kind": "comm-suppression",
+      "content": {
+        "suppression_id": "sup-1",
+        "channel": "sms",
+        "recipient_key": "6996d2278bce937e8b1d7a8d296af499416cd631b563d526c3cbd93cab72be31",
+        "reason": "stop_keyword",
+        "scope": "all",
+        "created_at": "2026-11-12T18:20:00Z",
+        "source": {"transport": "smpp", "adapter": "smpp-gateway", "event_ref": "MO 2026-11-12 STOP"}
+      },
+      "relations": []
+    },
+    {
+      "id": "release-build",
+      "kind": "goal",
+      "content": {},
+      "relations": [
+        {"relation": "has-part", "target": "job-build-1", "metadata": {"inverse": "part-of"}},
+        {"relation": "has-part", "target": "job-test-1", "metadata": {"inverse": "part-of"}},
+        {"relation": "has-part", "target": "job-render-1", "metadata": {"inverse": "part-of"}},
+        {"relation": "has-part", "target": "review-build", "metadata": {"inverse": "part-of"}},
+        {"relation": "has-part", "target": "triage-tests", "metadata": {"inverse": "part-of"}}
+      ]
+    },
+    {
+      "id": "job-build-1",
+      "kind": "compute-continuation",
+      "content": {
+        "job_key": "job-build-1",
+        "job_kind": "build",
+        "goal_id": "release-build",
+        "submitter_id": "builder",
+        "submitted_at": "2026-11-30T10:00:00Z",
+        "request_digest": "9b209d9c6ba5693cea9bb7229423cb8380381f5cf980a5f52330309949de3285",
+        "continuation": {
+          "handler_task": "review-build",
+          "agent_id": "reviewer",
+          "accepts": ["succeeded"],
+          "unaccepted_settlement": {
+            "goal_id": "release-build",
+            "on_outcome": {"succeeded": "achieved", "failed": "failed", "cancelled": "abandoned", "timed_out": "failed", "lost": "failed"}
+          }
+        },
+        "edge_types": [{"predicate": "continues-with", "target": "review-build"}]
+      },
+      "relations": [{"relation": "continues-with", "target": "review-build"}]
+    },
+    {
+      "id": "job-test-1",
+      "kind": "compute-continuation",
+      "content": {
+        "job_key": "job-test-1",
+        "job_kind": "test",
+        "goal_id": "release-build",
+        "submitter_id": "builder",
+        "submitted_at": "2026-11-30T10:05:00Z",
+        "continuation": {
+          "handler_task": "triage-tests",
+          "agent_id": "triager",
+          "accepts": ["succeeded", "failed", "cancelled", "timed_out", "lost"]
+        }
+      },
+      "relations": [{"relation": "continues-with", "target": "triage-tests"}]
+    },
+    {
+      "id": "job-render-1",
+      "kind": "compute-continuation",
+      "content": {
+        "job_key": "job-render-1",
+        "job_kind": "render",
+        "goal_id": "release-build",
+        "submitter_id": "builder",
+        "submitted_at": "2026-11-30T10:10:00Z",
+        "terminal_settlement": {
+          "goal_id": "release-build",
+          "on_outcome": {"succeeded": "achieved", "failed": "failed", "cancelled": "abandoned", "timed_out": "failed", "lost": "failed"}
+        }
+      },
+      "relations": []
+    },
+    {"id": "review-build", "kind": "task", "content": {}, "relations": []},
+    {"id": "triage-tests", "kind": "task", "content": {}, "relations": []}
+  ]
+}

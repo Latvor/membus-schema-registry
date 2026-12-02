@@ -435,6 +435,66 @@
       "file": "graph-health-label-v1.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "scorecard-snapshot",
+        "sha256": "febb8d3a480f21c2ab04c67d7cc9811aabf3e8beb5520476f8ce05adb1ec4686",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "scorecard-snapshot/v1"
+      },
+      "source_ref": "9161ef582812e1f9f89a5fbed929549bf659bc68:src/scorecard/score.rs",
+      "file": "scorecard-snapshot-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "comm-outbox-entry",
+        "sha256": "486d860e7a7df8cc85c293649c36016914541d25c76b1ab44daf7dd0a0d16ee4",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "comm-outbox-entry/v1"
+      },
+      "source_ref": "registry-authored:bundles/comm-outbox-entry-v1.schema.json",
+      "file": "comm-outbox-entry-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "comm-suppression",
+        "sha256": "2faedcd32442edd15558038010f802c97ce0dfdca23f2c6d49ad20b0421ad112",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "comm-suppression/v1"
+      },
+      "source_ref": "registry-authored:bundles/comm-suppression-v1.schema.json",
+      "file": "comm-suppression-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "compute-continuation",
+        "sha256": "c176c00b80db58e5a978f7bb004c632c2104757d84488eb07a98f3bfb34d24ce",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "compute-continuation/v1"
+      },
+      "source_ref": "a8c8290811df2585a5dc9df77b4458ac74e9a62f:cognition/workspace/compute_submit.py",
+      "file": "compute-continuation-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
     }
   ]
 }
