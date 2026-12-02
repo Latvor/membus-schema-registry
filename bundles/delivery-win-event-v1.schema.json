@@ -1,0 +1,199 @@
+{
+  "$id": "delivery-win-event/v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "health_delta_rise"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "required": [
+          "health_delta"
+        ]
+      }
+    }
+  ],
+  "description": "A verified win (a delivered outcome, a verified improvement or a rising health delta), backed by digest-pinned evidence, with an optional anticipation ratio toward the next major delivery. A health-delta win records a strictly positive delta.",
+  "properties": {
+    "anticipation": {
+      "additionalProperties": false,
+      "properties": {
+        "anticipation_ratio_bp": {
+          "description": "Share of the next delivery's work already complete.",
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "expected_by": {
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$",
+          "type": "string"
+        },
+        "next_delivery_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        }
+      },
+      "required": [
+        "next_delivery_id",
+        "anticipation_ratio_bp"
+      ],
+      "type": "object"
+    },
+    "edge_types": {
+      "description": "Directed local references, stored once on the source record. A structural edge (has-part) lives on the parent; its inverse label part-of is never a stored predicate, and no record stores an edge back to its parent.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "predicate": {
+            "not": {
+              "anyOf": [
+                {
+                  "pattern": "[^a-z0-9_-]"
+                },
+                {
+                  "const": "part-of"
+                }
+              ]
+            },
+            "pattern": "^[a-z]",
+            "type": "string"
+          },
+          "target": {
+            "maxLength": 120,
+            "minLength": 1,
+            "not": {
+              "pattern": "[^A-Za-z0-9_-]"
+            },
+            "type": "string"
+          }
+        },
+        "required": [
+          "predicate",
+          "target"
+        ],
+        "type": "object"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "evidence": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "record_id": {
+            "maxLength": 120,
+            "minLength": 1,
+            "not": {
+              "pattern": "[^A-Za-z0-9_-]"
+            },
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "digest"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "health_delta": {
+      "additionalProperties": false,
+      "properties": {
+        "after_bp": {
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "before_bp": {
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "delta_bp": {
+          "maximum": 10000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "metric_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        }
+      },
+      "required": [
+        "metric_id",
+        "before_bp",
+        "after_bp",
+        "delta_bp"
+      ],
+      "type": "object"
+    },
+    "kind": {
+      "enum": [
+        "delivered_outcome",
+        "verified_improvement",
+        "health_delta_rise"
+      ]
+    },
+    "occurred_at": {
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$",
+      "type": "string"
+    },
+    "subject_id": {
+      "description": "Goal or objective the win advances.",
+      "maxLength": 120,
+      "minLength": 1,
+      "not": {
+        "pattern": "[^A-Za-z0-9_-]"
+      },
+      "type": "string"
+    },
+    "summary": {
+      "maxLength": 280,
+      "pattern": "\\S",
+      "type": "string"
+    },
+    "win_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "not": {
+        "pattern": "[^A-Za-z0-9_-]"
+      },
+      "type": "string"
+    }
+  },
+  "required": [
+    "win_id",
+    "occurred_at",
+    "kind",
+    "subject_id",
+    "summary",
+    "evidence"
+  ],
+  "title": "DeliveryWinEvent/v1",
+  "type": "object"
+}

@@ -1,0 +1,243 @@
+{
+  "$id": "persistent-hotspot-alert/v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A health hotspot that has failed to cool for at least two consecutive windows. Each alert starts an automatic AI investigation; human inspection is optional, never required.",
+  "properties": {
+    "alert_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "not": {
+        "pattern": "[^A-Za-z0-9_-]"
+      },
+      "type": "string"
+    },
+    "cooling_streak": {
+      "additionalProperties": false,
+      "description": "Consecutive evaluation windows in which the hotspot did not cool.",
+      "properties": {
+        "since": {
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$",
+          "type": "string"
+        },
+        "window_seconds": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "windows_without_cooling": {
+          "maximum": 100000,
+          "minimum": 2,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "windows_without_cooling",
+        "window_seconds",
+        "since"
+      ],
+      "type": "object"
+    },
+    "edge_types": {
+      "description": "Directed local references, stored once on the source record. A structural edge (has-part) lives on the parent; its inverse label part-of is never a stored predicate, and no record stores an edge back to its parent.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "predicate": {
+            "not": {
+              "anyOf": [
+                {
+                  "pattern": "[^a-z0-9_-]"
+                },
+                {
+                  "const": "part-of"
+                }
+              ]
+            },
+            "pattern": "^[a-z]",
+            "type": "string"
+          },
+          "target": {
+            "maxLength": 120,
+            "minLength": 1,
+            "not": {
+              "pattern": "[^A-Za-z0-9_-]"
+            },
+            "type": "string"
+          }
+        },
+        "required": [
+          "predicate",
+          "target"
+        ],
+        "type": "object"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "hotspot": {
+      "additionalProperties": false,
+      "properties": {
+        "heat_bp": {
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "metric_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        },
+        "region_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        },
+        "region_kind": {
+          "enum": [
+            "node",
+            "neighborhood",
+            "task",
+            "module"
+          ]
+        },
+        "threshold_bp": {
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "region_id",
+        "region_kind",
+        "metric_id",
+        "heat_bp",
+        "threshold_bp"
+      ],
+      "type": "object"
+    },
+    "human_action": {
+      "enum": [
+        "none",
+        "optional_inspection"
+      ]
+    },
+    "investigation": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "finding_id"
+                  ]
+                }
+              ]
+            }
+          },
+          "if": {
+            "properties": {
+              "state": {
+                "const": "concluded"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "required": [
+              "finding_id"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "agent_id": {
+          "maxLength": 4096,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "finding_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        },
+        "investigation_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        },
+        "opened_at": {
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "queued",
+            "running",
+            "concluded"
+          ]
+        },
+        "trigger": {
+          "enum": [
+            "automatic"
+          ]
+        }
+      },
+      "required": [
+        "investigation_id",
+        "trigger",
+        "agent_id",
+        "opened_at",
+        "state"
+      ],
+      "type": "object"
+    },
+    "raised_at": {
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$",
+      "type": "string"
+    },
+    "trend": {
+      "enum": [
+        "rising",
+        "flat",
+        "falling"
+      ]
+    },
+    "view": {
+      "enum": [
+        "information_graph",
+        "task_graph"
+      ]
+    }
+  },
+  "required": [
+    "alert_id",
+    "raised_at",
+    "view",
+    "hotspot",
+    "trend",
+    "cooling_streak",
+    "investigation",
+    "human_action"
+  ],
+  "title": "PersistentHotspotAlert/v1",
+  "type": "object"
+}

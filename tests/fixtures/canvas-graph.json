@@ -1,0 +1,1025 @@
+{
+  "records": [
+    {
+      "id": "frontier-board",
+      "kind": "goal",
+      "content": {},
+      "relations": [
+        {
+          "relation": "has-part",
+          "target": "slice-movement",
+          "metadata": {
+            "inverse": "part-of"
+          }
+        },
+        {
+          "relation": "has-part",
+          "target": "slice-evidence",
+          "metadata": {
+            "inverse": "part-of"
+          }
+        },
+        {
+          "relation": "has-part",
+          "target": "fig-arch",
+          "metadata": {
+            "inverse": "part-of"
+          }
+        },
+        {
+          "relation": "has-part",
+          "target": "fig-adaptation",
+          "metadata": {
+            "inverse": "part-of"
+          }
+        },
+        {
+          "relation": "has-part",
+          "target": "sel-chapter",
+          "metadata": {
+            "inverse": "part-of"
+          }
+        },
+        {
+          "relation": "has-part",
+          "target": "zones-info",
+          "metadata": {
+            "inverse": "part-of"
+          }
+        },
+        {
+          "relation": "has-part",
+          "target": "win-ship",
+          "metadata": {
+            "inverse": "part-of"
+          }
+        },
+        {
+          "relation": "has-part",
+          "target": "win-health",
+          "metadata": {
+            "inverse": "part-of"
+          }
+        },
+        {
+          "relation": "has-part",
+          "target": "hot-ingest",
+          "metadata": {
+            "inverse": "part-of"
+          }
+        },
+        {
+          "relation": "has-part",
+          "target": "capture-landing",
+          "metadata": {
+            "inverse": "part-of"
+          }
+        },
+        {
+          "relation": "has-part",
+          "target": "investigate-ingest",
+          "metadata": {
+            "inverse": "part-of"
+          }
+        }
+      ]
+    },
+    {
+      "id": "slice-movement",
+      "kind": "canvas-slice-contract",
+      "content": {
+        "slice_id": "slice-movement",
+        "question": {
+          "text": "What moved toward the release goal this week?",
+          "asked_at": "2026-12-01T09:00:00Z"
+        },
+        "composed_by": "presenter",
+        "composed_at": "2026-12-01T09:00:02Z",
+        "compiled_query": {
+          "authored_by": "presentation_agent",
+          "projection_id": "objective-advancement",
+          "query_digest": "949aaca9b6e9a91df46584a714257edfe292c71b4fb740f8a8815279e235f281"
+        },
+        "preset": "objective_advancement",
+        "view": "task_graph",
+        "representation": "graph",
+        "audience": "human",
+        "altitude": "movement",
+        "movement_signals": [
+          "trajectory_movement",
+          "objective_overlap",
+          "win",
+          "health_delta"
+        ],
+        "layout": {
+          "goal_placement": "goal_anchor",
+          "goal_anchors": [
+            {
+              "target_id": "release-goal",
+              "target_kind": "goal",
+              "ring": "outer_frontier",
+              "radius_bp": 9200,
+              "bearing_mdeg": 45000
+            },
+            {
+              "target_id": "coordinator-path",
+              "target_kind": "coordinator_trajectory",
+              "ring": "outer_frontier",
+              "radius_bp": 8600,
+              "bearing_mdeg": 120000
+            },
+            {
+              "target_id": "checkpoint-beta",
+              "target_kind": "compass_checkpoint",
+              "ring": "outer_frontier",
+              "radius_bp": 10000,
+              "bearing_mdeg": 300000
+            }
+          ]
+        },
+        "maturity_legend": [
+          "solid",
+          "outlined",
+          "dashed",
+          "ghosted"
+        ],
+        "follow_ups": [
+          {
+            "choice_id": "next-1",
+            "prompt": "Look closer at the hotspot or the win?",
+            "options": [
+              {
+                "label": "Hotspot",
+                "leads_to": {
+                  "preset": "health_hotspots"
+                }
+              },
+              {
+                "label": "Win",
+                "leads_to": {
+                  "slice_intent": "Show the verified improvement behind the win"
+                }
+              }
+            ]
+          },
+          {
+            "choice_id": "next-2",
+            "prompt": "See why the ingest module changed?",
+            "options": [
+              {
+                "label": "Yes",
+                "leads_to": {
+                  "slice_intent": "Animate the ingest module's recent changes"
+                }
+              },
+              {
+                "label": "No",
+                "leads_to": {
+                  "preset": "recent_changes_and_wins"
+                }
+              }
+            ]
+          }
+        ],
+        "figures": [
+          "fig-arch"
+        ],
+        "evidence_refs": [
+          "win-ship",
+          "hot-ingest"
+        ],
+        "edge_types": [
+          {
+            "predicate": "presents",
+            "target": "fig-arch"
+          },
+          {
+            "predicate": "drills-down-to",
+            "target": "slice-evidence"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "relation": "presents",
+          "target": "fig-arch"
+        },
+        {
+          "relation": "drills-down-to",
+          "target": "slice-evidence"
+        }
+      ]
+    },
+    {
+      "id": "slice-evidence",
+      "kind": "canvas-slice-contract",
+      "content": {
+        "slice_id": "slice-evidence",
+        "question": {
+          "text": "Show me the proof that the flush fix holds.",
+          "asked_at": "2026-12-01T09:04:00Z"
+        },
+        "composed_by": "presenter",
+        "composed_at": "2026-12-01T09:04:01Z",
+        "compiled_query": {
+          "authored_by": "presentation_agent",
+          "projection_id": "evidence-chain",
+          "query_digest": "e21ade60da22dc442232cbd0768c2f6c5f3ccb7a19ef149b3005cb202c3915f9"
+        },
+        "view": "information_graph",
+        "representation": "proof_chain",
+        "raw_requested": true,
+        "audience": "human",
+        "altitude": "evidence",
+        "drill_down_of": "slice-movement",
+        "layout": {
+          "goal_placement": "not_shown"
+        },
+        "maturity_legend": [
+          "solid",
+          "outlined",
+          "dashed",
+          "ghosted"
+        ],
+        "follow_ups": [],
+        "evidence_refs": [
+          "win-ship"
+        ]
+      },
+      "relations": []
+    },
+    {
+      "id": "fig-arch",
+      "kind": "artifact-linked-figure",
+      "content": {
+        "figure_id": "fig-arch",
+        "title": "Ingest pipeline layering",
+        "toolkit": "codebase",
+        "aspect": "smells",
+        "composed_by": "presenter",
+        "composed_at": "2026-12-01T09:00:01Z",
+        "projection_digest": "8f94fb3fb8dd2d8901108f21cd899dd5a2eea44502122fa69f5a7676abf46728",
+        "elements": [
+          {
+            "element_id": "pipeline",
+            "role": "node",
+            "label": "Pipeline",
+            "links": [
+              {
+                "relation": "backs",
+                "selector": {
+                  "modality": "code",
+                  "artifact": {
+                    "artifact_id": "service-src",
+                    "content_digest": "4bbab3bbe001f38474f63e52ac6963707c18b0d21010cac41290614241accf02"
+                  },
+                  "anchor_status": {
+                    "state": "relocated",
+                    "verified_against": "3774ac2f52ac6d5355339b11af11b092a2e2342f52e9eeb975cd0467509b203d",
+                    "relocated_from": "4bbab3bbe001f38474f63e52ac6963707c18b0d21010cac41290614241accf02"
+                  },
+                  "path": "src/ingest/pipeline.rs",
+                  "symbol_path": [
+                    "ingest",
+                    "Pipeline"
+                  ],
+                  "ast_kind": "type",
+                  "lines": {
+                    "start": 12,
+                    "end": 140
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "element_id": "flush",
+            "role": "node",
+            "label": "flush()",
+            "links": [
+              {
+                "relation": "backs",
+                "selector": {
+                  "modality": "code",
+                  "artifact": {
+                    "artifact_id": "service-src",
+                    "content_digest": "4bbab3bbe001f38474f63e52ac6963707c18b0d21010cac41290614241accf02"
+                  },
+                  "anchor_status": {
+                    "state": "fresh",
+                    "verified_against": "4bbab3bbe001f38474f63e52ac6963707c18b0d21010cac41290614241accf02"
+                  },
+                  "path": "src/ingest/pipeline.rs",
+                  "symbol_path": [
+                    "ingest",
+                    "Pipeline",
+                    "flush"
+                  ],
+                  "ast_kind": "method",
+                  "lines": {
+                    "start": 40,
+                    "end": 88
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "element_id": "region-const",
+            "role": "node",
+            "label": "Hardcoded region",
+            "links": [
+              {
+                "relation": "explains",
+                "selector": {
+                  "modality": "code",
+                  "artifact": {
+                    "artifact_id": "service-src",
+                    "content_digest": "4bbab3bbe001f38474f63e52ac6963707c18b0d21010cac41290614241accf02"
+                  },
+                  "anchor_status": {
+                    "state": "stale",
+                    "verified_against": "3774ac2f52ac6d5355339b11af11b092a2e2342f52e9eeb975cd0467509b203d",
+                    "stale_reason": "logical_anchor_missing"
+                  },
+                  "path": "src/storage/config.rs",
+                  "symbol_path": [
+                    "storage",
+                    "DEFAULT_REGION"
+                  ],
+                  "ast_kind": "statement",
+                  "lines": {
+                    "start": 7,
+                    "end": 7
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "element_id": "calls",
+            "role": "edge",
+            "label": "reads config in the wrong layer",
+            "from": "flush",
+            "to": "region-const",
+            "links": [
+              {
+                "relation": "explains",
+                "selector": {
+                  "modality": "code",
+                  "artifact": {
+                    "artifact_id": "service-src",
+                    "content_digest": "4bbab3bbe001f38474f63e52ac6963707c18b0d21010cac41290614241accf02"
+                  },
+                  "anchor_status": {
+                    "state": "fresh",
+                    "verified_against": "4bbab3bbe001f38474f63e52ac6963707c18b0d21010cac41290614241accf02"
+                  },
+                  "path": "src/ingest/pipeline.rs",
+                  "symbol_path": [
+                    "ingest",
+                    "Pipeline",
+                    "flush"
+                  ],
+                  "ast_kind": "method",
+                  "lines": {
+                    "start": 40,
+                    "end": 88
+                  }
+                }
+              },
+              {
+                "relation": "explains",
+                "selector": {
+                  "modality": "code",
+                  "artifact": {
+                    "artifact_id": "service-src",
+                    "content_digest": "4bbab3bbe001f38474f63e52ac6963707c18b0d21010cac41290614241accf02"
+                  },
+                  "anchor_status": {
+                    "state": "stale",
+                    "verified_against": "3774ac2f52ac6d5355339b11af11b092a2e2342f52e9eeb975cd0467509b203d",
+                    "stale_reason": "logical_anchor_missing"
+                  },
+                  "path": "src/storage/config.rs",
+                  "symbol_path": [
+                    "storage",
+                    "DEFAULT_REGION"
+                  ],
+                  "ast_kind": "statement",
+                  "lines": {
+                    "start": 7,
+                    "end": 7
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "element_id": "ingest-layer",
+            "role": "group",
+            "label": "ingest layer",
+            "members": [
+              "pipeline",
+              "flush"
+            ],
+            "links": [
+              {
+                "relation": "backs",
+                "selector": {
+                  "modality": "code",
+                  "artifact": {
+                    "artifact_id": "service-src",
+                    "content_digest": "4bbab3bbe001f38474f63e52ac6963707c18b0d21010cac41290614241accf02"
+                  },
+                  "anchor_status": {
+                    "state": "relocated",
+                    "verified_against": "3774ac2f52ac6d5355339b11af11b092a2e2342f52e9eeb975cd0467509b203d",
+                    "relocated_from": "4bbab3bbe001f38474f63e52ac6963707c18b0d21010cac41290614241accf02"
+                  },
+                  "path": "src/ingest/pipeline.rs",
+                  "symbol_path": [
+                    "ingest",
+                    "Pipeline"
+                  ],
+                  "ast_kind": "type",
+                  "lines": {
+                    "start": 12,
+                    "end": 140
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "relations": []
+    },
+    {
+      "id": "fig-adaptation",
+      "kind": "artifact-linked-figure",
+      "content": {
+        "figure_id": "fig-adaptation",
+        "title": "Chapter 12 to shot 14 continuity",
+        "toolkit": "cross_modal",
+        "aspect": "continuity",
+        "composed_by": "presenter",
+        "composed_at": "2026-12-01T10:00:00Z",
+        "projection_digest": "86abae81b3798386a3c750e7f3d2599c893216f87fba6443b5348cbe5d5fe74e",
+        "elements": [
+          {
+            "element_id": "passage",
+            "role": "node",
+            "label": "The lamp goes dark",
+            "links": [
+              {
+                "relation": "backs",
+                "selector": {
+                  "modality": "manuscript",
+                  "artifact": {
+                    "artifact_id": "manuscript-draft",
+                    "content_digest": "d42768e199f7f7bff11f63d2622f677c095b54e123af66d3051ab832fa2f4637"
+                  },
+                  "anchor_status": {
+                    "state": "fresh",
+                    "verified_against": "d42768e199f7f7bff11f63d2622f677c095b54e123af66d3051ab832fa2f4637"
+                  },
+                  "chapter_id": "ch-12",
+                  "passage": {
+                    "first_paragraph": 3,
+                    "last_paragraph": 5
+                  },
+                  "quote_digest": "14f469090f8773f50fa2bfc84d5f06eec51b2359de48c40013268d34aa7ef747"
+                }
+              }
+            ]
+          },
+          {
+            "element_id": "shot",
+            "role": "node",
+            "label": "Shot 14",
+            "links": [
+              {
+                "relation": "backs",
+                "selector": {
+                  "modality": "scene",
+                  "artifact": {
+                    "artifact_id": "cut-07",
+                    "content_digest": "b15138d4446ee6bb2d123156ee750ba16e655ea305cedb664d7241f0ac985dcc"
+                  },
+                  "anchor_status": {
+                    "state": "fresh",
+                    "verified_against": "b15138d4446ee6bb2d123156ee750ba16e655ea305cedb664d7241f0ac985dcc"
+                  },
+                  "scene_id": "harbor-night",
+                  "shot_id": "shot-14",
+                  "timecode": {
+                    "start_ms": 61200,
+                    "end_ms": 64800
+                  },
+                  "roi": {
+                    "x_bp": 2500,
+                    "y_bp": 3000,
+                    "w_bp": 4000,
+                    "h_bp": 3500
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "element_id": "lamp",
+            "role": "node",
+            "label": "Lamp mesh",
+            "links": [
+              {
+                "relation": "backs",
+                "selector": {
+                  "modality": "model_3d",
+                  "artifact": {
+                    "artifact_id": "lighthouse-model",
+                    "content_digest": "18cec9f9eccd7eb13057824c24eeeacea9762e9eeca4d4e69197f64b4447d0e4"
+                  },
+                  "anchor_status": {
+                    "state": "fresh",
+                    "verified_against": "18cec9f9eccd7eb13057824c24eeeacea9762e9eeca4d4e69197f64b4447d0e4"
+                  },
+                  "node_path": [
+                    "root",
+                    "tower",
+                    "lamp"
+                  ],
+                  "element": "mesh",
+                  "primitive_index": 2
+                }
+              }
+            ]
+          },
+          {
+            "element_id": "board",
+            "role": "annotation",
+            "label": "Storyboard sky",
+            "links": [
+              {
+                "relation": "contrasts",
+                "selector": {
+                  "modality": "image",
+                  "artifact": {
+                    "artifact_id": "storyboard-14",
+                    "content_digest": "277dd3fd6fa2fc4b7aa8a6505757c1d07cbe7b707bc6c98b99bc3421392ea6c3"
+                  },
+                  "anchor_status": {
+                    "state": "fresh",
+                    "verified_against": "277dd3fd6fa2fc4b7aa8a6505757c1d07cbe7b707bc6c98b99bc3421392ea6c3"
+                  },
+                  "layer_path": [
+                    "background",
+                    "sky"
+                  ],
+                  "mask": {
+                    "kind": "polygon",
+                    "ring": [
+                      [
+                        0,
+                        0
+                      ],
+                      [
+                        10000,
+                        0
+                      ],
+                      [
+                        10000,
+                        4200
+                      ],
+                      [
+                        0,
+                        3600
+                      ]
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "element_id": "adapts",
+            "role": "edge",
+            "label": "adapts",
+            "from": "passage",
+            "to": "shot",
+            "links": [
+              {
+                "relation": "backs",
+                "selector": {
+                  "modality": "manuscript",
+                  "artifact": {
+                    "artifact_id": "manuscript-draft",
+                    "content_digest": "d42768e199f7f7bff11f63d2622f677c095b54e123af66d3051ab832fa2f4637"
+                  },
+                  "anchor_status": {
+                    "state": "fresh",
+                    "verified_against": "d42768e199f7f7bff11f63d2622f677c095b54e123af66d3051ab832fa2f4637"
+                  },
+                  "chapter_id": "ch-12",
+                  "passage": {
+                    "first_paragraph": 3,
+                    "last_paragraph": 5
+                  },
+                  "quote_digest": "14f469090f8773f50fa2bfc84d5f06eec51b2359de48c40013268d34aa7ef747"
+                }
+              },
+              {
+                "relation": "backs",
+                "selector": {
+                  "modality": "scene",
+                  "artifact": {
+                    "artifact_id": "cut-07",
+                    "content_digest": "b15138d4446ee6bb2d123156ee750ba16e655ea305cedb664d7241f0ac985dcc"
+                  },
+                  "anchor_status": {
+                    "state": "fresh",
+                    "verified_against": "b15138d4446ee6bb2d123156ee750ba16e655ea305cedb664d7241f0ac985dcc"
+                  },
+                  "scene_id": "harbor-night",
+                  "shot_id": "shot-14",
+                  "timecode": {
+                    "start_ms": 61200,
+                    "end_ms": 64800
+                  },
+                  "roi": {
+                    "x_bp": 2500,
+                    "y_bp": 3000,
+                    "w_bp": 4000,
+                    "h_bp": 3500
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "relations": []
+    },
+    {
+      "id": "sel-chapter",
+      "kind": "artifact-region-selector",
+      "content": {
+        "modality": "manuscript",
+        "artifact": {
+          "artifact_id": "manuscript-draft",
+          "content_digest": "d42768e199f7f7bff11f63d2622f677c095b54e123af66d3051ab832fa2f4637"
+        },
+        "anchor_status": {
+          "state": "fresh",
+          "verified_against": "d42768e199f7f7bff11f63d2622f677c095b54e123af66d3051ab832fa2f4637"
+        },
+        "chapter_id": "ch-12",
+        "passage": {
+          "first_paragraph": 3,
+          "last_paragraph": 5
+        },
+        "quote_digest": "14f469090f8773f50fa2bfc84d5f06eec51b2359de48c40013268d34aa7ef747"
+      },
+      "relations": []
+    },
+    {
+      "id": "zones-info",
+      "kind": "zone-of-influence-field",
+      "content": {
+        "field_id": "zones-info",
+        "computed_at": "2026-12-01T08:00:00Z",
+        "view": "information_graph",
+        "projection_digest": "2c27bf8aeecf5b433b2081021265366a2b4ccbc4e4d8ea445c5c8d99cc920d20",
+        "granularity": "neighborhood",
+        "zones": [
+          {
+            "zone_id": "z-ingest",
+            "neighborhood_id": "nb-ingest",
+            "member_count": 14,
+            "influence_bp": 6100,
+            "contours": [
+              {
+                "level_bp": 5000,
+                "basis": "observed",
+                "ring": [
+                  [
+                    1000,
+                    1000
+                  ],
+                  [
+                    4000,
+                    1200
+                  ],
+                  [
+                    3500,
+                    4200
+                  ],
+                  [
+                    900,
+                    3800
+                  ]
+                ]
+              },
+              {
+                "level_bp": 2000,
+                "basis": "predicted",
+                "ring": [
+                  [
+                    500,
+                    500
+                  ],
+                  [
+                    4800,
+                    700
+                  ],
+                  [
+                    4300,
+                    5000
+                  ],
+                  [
+                    400,
+                    4600
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "zone_id": "z-storage",
+            "neighborhood_id": "nb-storage",
+            "member_count": 9,
+            "influence_bp": 3900,
+            "contours": [
+              {
+                "level_bp": 5000,
+                "basis": "observed",
+                "ring": [
+                  [
+                    3800,
+                    3000
+                  ],
+                  [
+                    7000,
+                    3200
+                  ],
+                  [
+                    6500,
+                    6800
+                  ]
+                ]
+              }
+            ]
+          }
+        ],
+        "overlap_score_bp": 1250,
+        "overlaps": [
+          {
+            "zones": [
+              "z-ingest",
+              "z-storage"
+            ],
+            "score_bp": 1250
+          }
+        ],
+        "honesty_boundary": {
+          "ring": [
+            [
+              200,
+              200
+            ],
+            [
+              9000,
+              200
+            ],
+            [
+              9000,
+              8000
+            ],
+            [
+              200,
+              8000
+            ]
+          ],
+          "observed_coverage_bp": 8200,
+          "outside": "unknown"
+        }
+      },
+      "relations": []
+    },
+    {
+      "id": "win-ship",
+      "kind": "delivery-win-event",
+      "content": {
+        "win_id": "win-ship",
+        "occurred_at": "2026-12-01T07:30:00Z",
+        "kind": "delivered_outcome",
+        "subject_id": "release-goal",
+        "summary": "Batch flush shipped and verified in production replay",
+        "evidence": [
+          {
+            "record_id": "replay-run-31",
+            "digest": "776909912db8f34e2bdbb1b595643102c3b334b86e162a35dcd995d88c3d441a"
+          }
+        ],
+        "anticipation": {
+          "next_delivery_id": "release-goal",
+          "anticipation_ratio_bp": 7200,
+          "expected_by": "2026-12-08T00:00:00Z"
+        }
+      },
+      "relations": []
+    },
+    {
+      "id": "win-health",
+      "kind": "delivery-win-event",
+      "content": {
+        "win_id": "win-health",
+        "occurred_at": "2026-12-01T08:10:00Z",
+        "kind": "health_delta_rise",
+        "subject_id": "release-goal",
+        "summary": "Ingest structural health up 6 points",
+        "evidence": [
+          {
+            "record_id": "health-snap-48",
+            "digest": "5a0611cde3e681f8a95710b306abca745e952944186840bfda7199bbc6d78b37"
+          }
+        ],
+        "health_delta": {
+          "metric_id": "structural-health",
+          "before_bp": 7100,
+          "after_bp": 7700,
+          "delta_bp": 600
+        }
+      },
+      "relations": []
+    },
+    {
+      "id": "hot-ingest",
+      "kind": "persistent-hotspot-alert",
+      "content": {
+        "alert_id": "hot-ingest",
+        "raised_at": "2026-12-01T06:00:00Z",
+        "view": "task_graph",
+        "hotspot": {
+          "region_id": "nb-ingest",
+          "region_kind": "neighborhood",
+          "metric_id": "regression-heat",
+          "heat_bp": 8400,
+          "threshold_bp": 7000
+        },
+        "trend": "flat",
+        "cooling_streak": {
+          "windows_without_cooling": 4,
+          "window_seconds": 86400,
+          "since": "2026-11-27T06:00:00Z"
+        },
+        "investigation": {
+          "investigation_id": "investigate-ingest",
+          "trigger": "automatic",
+          "agent_id": "investigator",
+          "opened_at": "2026-12-01T06:00:05Z",
+          "state": "running"
+        },
+        "human_action": "none",
+        "edge_types": [
+          {
+            "predicate": "investigated-by",
+            "target": "investigate-ingest"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "relation": "investigated-by",
+          "target": "investigate-ingest"
+        }
+      ]
+    },
+    {
+      "id": "capture-landing",
+      "kind": "product-capture-bundle",
+      "content": {
+        "bundle_id": "capture-landing",
+        "captured_at": "2026-12-01T11:00:00Z",
+        "origin": "product_runtime",
+        "provenance": {
+          "repository": "example/product",
+          "commit": "2f580e840699f19351529637046804efae0f8353",
+          "build_digest": "3340d8d34ed626c0c1aa4b209469b8ecc2ea6b77155b049aadd522dd17f59ffa",
+          "capture_tool": "ui-trace"
+        },
+        "manifest_digest": "ffa9c4370c3eb3c478d20fc1ba22d99631b9eceb3a1c5e5c62d7c79ea139323b",
+        "workspace_data": "demo_fixture",
+        "surfaces": [
+          "landing",
+          "product_page"
+        ],
+        "captures": [
+          {
+            "capture_id": "overview",
+            "kind": "still",
+            "view_id": "objective-advancement",
+            "media": {
+              "digest": "6b2286c6c08c722750f8dfad7e37dd554599ebd039cdff406c97fc200d6c9d62",
+              "media_type": "image/png",
+              "byte_length": 482113
+            }
+          },
+          {
+            "capture_id": "frontier-pan",
+            "kind": "animation",
+            "view_id": "research-frontier",
+            "media": {
+              "digest": "860b925844b65512addd66d8430ac730c978a39ce127b09ab18750238dc113f3",
+              "media_type": "video/webm",
+              "byte_length": 2210331
+            },
+            "duration_ms": 6400
+          },
+          {
+            "capture_id": "hotspot-drill",
+            "kind": "interaction",
+            "view_id": "health-hotspots",
+            "media": {
+              "digest": "5183c66742b42cdf448589ae3e60c39e9eb419d92c9fd9ca22fedda3a8c543f2",
+              "media_type": "application/vnd.interaction-trace+json",
+              "byte_length": 91822
+            },
+            "duration_ms": 18000,
+            "replay": {
+              "trace_digest": "5183c66742b42cdf448589ae3e60c39e9eb419d92c9fd9ca22fedda3a8c543f2",
+              "event_count": 37,
+              "requires_sign_in": false
+            }
+          }
+        ],
+        "tour_hooks": [
+          {
+            "hook_id": "t1",
+            "from_capture": "overview",
+            "to_capture": "frontier-pan",
+            "trigger": "auto_advance",
+            "after_ms": 4000,
+            "transition": "zoom",
+            "destination": "view"
+          },
+          {
+            "hook_id": "t2",
+            "from_capture": "frontier-pan",
+            "to_capture": "hotspot-drill",
+            "trigger": "binary_branch",
+            "branch": {
+              "prompt": "Follow the hotspot or the win?",
+              "options": [
+                "Hotspot",
+                "Win"
+              ]
+            },
+            "transition": "morph",
+            "destination": "hotspot"
+          },
+          {
+            "hook_id": "t3",
+            "from_capture": "hotspot-drill",
+            "to_capture": "overview",
+            "trigger": "intent",
+            "transition": "crossfade",
+            "destination": "artifact_drill_down"
+          }
+        ],
+        "design_metrics": [
+          {
+            "metric_id": "motion-settle",
+            "family": "motion",
+            "value": 280,
+            "unit": "ms"
+          },
+          {
+            "metric_id": "smell-spot-time",
+            "family": "architectural_smell_spotting",
+            "value": 3.4,
+            "unit": "s"
+          }
+        ],
+        "edge_types": [
+          {
+            "predicate": "replays",
+            "target": "slice-movement"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "relation": "replays",
+          "target": "slice-movement"
+        }
+      ]
+    },
+    {
+      "id": "investigate-ingest",
+      "kind": "task",
+      "content": {},
+      "relations": []
+    }
+  ]
+}

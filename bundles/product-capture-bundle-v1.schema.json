@@ -1,0 +1,538 @@
+{
+  "$defs": {
+    "capture": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "still"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "duration_ms"
+                  ]
+                },
+                {
+                  "required": [
+                    "replay"
+                  ]
+                }
+              ]
+            },
+            "properties": {
+              "media": {
+                "properties": {
+                  "media_type": {
+                    "enum": [
+                      "image/png",
+                      "image/webp"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "animation"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "replay"
+                  ]
+                }
+              ]
+            },
+            "properties": {
+              "media": {
+                "properties": {
+                  "media_type": {
+                    "enum": [
+                      "video/webm",
+                      "video/mp4"
+                    ]
+                  }
+                }
+              }
+            },
+            "required": [
+              "duration_ms"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "interaction"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "media": {
+                "properties": {
+                  "media_type": {
+                    "enum": [
+                      "video/webm",
+                      "video/mp4",
+                      "application/vnd.interaction-trace+json"
+                    ]
+                  }
+                }
+              }
+            },
+            "required": [
+              "duration_ms",
+              "replay"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "capture_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        },
+        "duration_ms": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "kind": {
+          "enum": [
+            "still",
+            "animation",
+            "interaction"
+          ]
+        },
+        "media": {
+          "additionalProperties": false,
+          "properties": {
+            "byte_length": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "digest": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "media_type": {
+              "enum": [
+                "image/png",
+                "image/webp",
+                "video/webm",
+                "video/mp4",
+                "application/vnd.interaction-trace+json"
+              ]
+            }
+          },
+          "required": [
+            "digest",
+            "media_type",
+            "byte_length"
+          ],
+          "type": "object"
+        },
+        "replay": {
+          "additionalProperties": false,
+          "properties": {
+            "event_count": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "requires_sign_in": {
+              "const": false
+            },
+            "trace_digest": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "trace_digest",
+            "event_count",
+            "requires_sign_in"
+          ],
+          "type": "object"
+        },
+        "view_id": {
+          "description": "Product view or preset that was captured.",
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        }
+      },
+      "required": [
+        "capture_id",
+        "kind",
+        "view_id",
+        "media"
+      ],
+      "type": "object"
+    },
+    "tour_hook": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "branch"
+                  ]
+                }
+              ]
+            }
+          },
+          "if": {
+            "properties": {
+              "trigger": {
+                "const": "binary_branch"
+              }
+            },
+            "required": [
+              "trigger"
+            ]
+          },
+          "then": {
+            "required": [
+              "branch"
+            ]
+          }
+        },
+        {
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "after_ms"
+                  ]
+                }
+              ]
+            }
+          },
+          "if": {
+            "properties": {
+              "trigger": {
+                "const": "auto_advance"
+              }
+            },
+            "required": [
+              "trigger"
+            ]
+          },
+          "then": {
+            "required": [
+              "after_ms"
+            ]
+          }
+        }
+      ],
+      "description": "A guided-tour transition from one capture to another.",
+      "properties": {
+        "after_ms": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "branch": {
+          "additionalProperties": false,
+          "properties": {
+            "options": {
+              "items": {
+                "maxLength": 120,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array",
+              "uniqueItems": true
+            },
+            "prompt": {
+              "maxLength": 400,
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "prompt",
+            "options"
+          ],
+          "type": "object"
+        },
+        "destination": {
+          "enum": [
+            "view",
+            "win",
+            "hotspot",
+            "artifact_drill_down"
+          ]
+        },
+        "from_capture": {
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        },
+        "hook_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        },
+        "to_capture": {
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        },
+        "transition": {
+          "enum": [
+            "pan",
+            "zoom",
+            "morph",
+            "crossfade",
+            "cut"
+          ]
+        },
+        "trigger": {
+          "enum": [
+            "intent",
+            "binary_branch",
+            "auto_advance"
+          ]
+        }
+      },
+      "required": [
+        "hook_id",
+        "from_capture",
+        "to_capture",
+        "trigger",
+        "transition",
+        "destination"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "product-capture-bundle/v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Digest-pinned stills, animations and interaction traces captured from the running product at a recorded commit and build, for replay on public landing and product pages. Captures come from the product runtime, never from authored mock-ups; replays need no sign-in and show only demo or public data. Guided-tour hooks steer transitions between captures on top of the replayed canvas.",
+  "properties": {
+    "bundle_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "not": {
+        "pattern": "[^A-Za-z0-9_-]"
+      },
+      "type": "string"
+    },
+    "captured_at": {
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$",
+      "type": "string"
+    },
+    "captures": {
+      "items": {
+        "$ref": "#/$defs/capture"
+      },
+      "maxItems": 1024,
+      "minItems": 1,
+      "type": "array"
+    },
+    "design_metrics": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "family": {
+            "enum": [
+              "perceptual",
+              "motion",
+              "comprehension",
+              "architectural_smell_spotting"
+            ]
+          },
+          "metric_id": {
+            "maxLength": 120,
+            "minLength": 1,
+            "not": {
+              "pattern": "[^A-Za-z0-9_-]"
+            },
+            "type": "string"
+          },
+          "unit": {
+            "maxLength": 40,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "metric_id",
+          "family",
+          "value",
+          "unit"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "edge_types": {
+      "description": "Directed local references, stored once on the source record. A structural edge (has-part) lives on the parent; its inverse label part-of is never a stored predicate, and no record stores an edge back to its parent.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "predicate": {
+            "not": {
+              "anyOf": [
+                {
+                  "pattern": "[^a-z0-9_-]"
+                },
+                {
+                  "const": "part-of"
+                }
+              ]
+            },
+            "pattern": "^[a-z]",
+            "type": "string"
+          },
+          "target": {
+            "maxLength": 120,
+            "minLength": 1,
+            "not": {
+              "pattern": "[^A-Za-z0-9_-]"
+            },
+            "type": "string"
+          }
+        },
+        "required": [
+          "predicate",
+          "target"
+        ],
+        "type": "object"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "manifest_digest": {
+      "description": "SHA-256 of the bundle's media manifest.",
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "origin": {
+      "enum": [
+        "product_runtime"
+      ]
+    },
+    "provenance": {
+      "additionalProperties": false,
+      "description": "Full commit and build the captured product ran from.",
+      "properties": {
+        "build_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "capture_tool": {
+          "maxLength": 400,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "commit": {
+          "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$",
+          "type": "string"
+        },
+        "repository": {
+          "maxLength": 4096,
+          "pattern": "\\S",
+          "type": "string"
+        }
+      },
+      "required": [
+        "repository",
+        "commit",
+        "build_digest",
+        "capture_tool"
+      ],
+      "type": "object"
+    },
+    "surfaces": {
+      "items": {
+        "enum": [
+          "landing",
+          "product_page"
+        ]
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "tour_hooks": {
+      "items": {
+        "$ref": "#/$defs/tour_hook"
+      },
+      "maxItems": 4096,
+      "minItems": 1,
+      "type": "array"
+    },
+    "workspace_data": {
+      "enum": [
+        "demo_fixture",
+        "public"
+      ]
+    }
+  },
+  "required": [
+    "bundle_id",
+    "captured_at",
+    "origin",
+    "provenance",
+    "manifest_digest",
+    "workspace_data",
+    "surfaces",
+    "captures",
+    "tour_hooks"
+  ],
+  "title": "ProductCaptureBundle/v1",
+  "type": "object"
+}

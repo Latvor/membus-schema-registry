@@ -1,0 +1,268 @@
+{
+  "$defs": {
+    "zone": {
+      "additionalProperties": false,
+      "properties": {
+        "contours": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "basis": {
+                "enum": [
+                  "observed",
+                  "predicted"
+                ]
+              },
+              "level_bp": {
+                "maximum": 10000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "ring": {
+                "description": "Closed polygon; the last point joins the first.",
+                "items": {
+                  "description": "Canvas point [x_bp, y_bp] in basis points of the canvas extent.",
+                  "items": false,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "maxItems": 4096,
+                "minItems": 3,
+                "type": "array"
+              }
+            },
+            "required": [
+              "level_bp",
+              "basis",
+              "ring"
+            ],
+            "type": "object"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "type": "array"
+        },
+        "influence_bp": {
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "member_count": {
+          "minimum": 2,
+          "type": "integer"
+        },
+        "neighborhood_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        },
+        "zone_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        }
+      },
+      "required": [
+        "zone_id",
+        "neighborhood_id",
+        "member_count",
+        "influence_bp",
+        "contours"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "zone-of-influence-field/v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Aggregate influence contours of graph neighborhoods (two or more members each, never single nodes) on the information or task view, with pairwise and overall overlap scores. The honesty boundary marks where observed evidence ends: beyond it the field is drawn as unknown, not extrapolated.",
+  "properties": {
+    "computed_at": {
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$",
+      "type": "string"
+    },
+    "edge_types": {
+      "description": "Directed local references, stored once on the source record. A structural edge (has-part) lives on the parent; its inverse label part-of is never a stored predicate, and no record stores an edge back to its parent.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "predicate": {
+            "not": {
+              "anyOf": [
+                {
+                  "pattern": "[^a-z0-9_-]"
+                },
+                {
+                  "const": "part-of"
+                }
+              ]
+            },
+            "pattern": "^[a-z]",
+            "type": "string"
+          },
+          "target": {
+            "maxLength": 120,
+            "minLength": 1,
+            "not": {
+              "pattern": "[^A-Za-z0-9_-]"
+            },
+            "type": "string"
+          }
+        },
+        "required": [
+          "predicate",
+          "target"
+        ],
+        "type": "object"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "field_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "not": {
+        "pattern": "[^A-Za-z0-9_-]"
+      },
+      "type": "string"
+    },
+    "granularity": {
+      "enum": [
+        "neighborhood"
+      ]
+    },
+    "honesty_boundary": {
+      "additionalProperties": false,
+      "description": "Edge of observed evidence; everything outside it is shown as unknown.",
+      "properties": {
+        "observed_coverage_bp": {
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "outside": {
+          "enum": [
+            "unknown"
+          ]
+        },
+        "ring": {
+          "description": "Closed polygon; the last point joins the first.",
+          "items": {
+            "description": "Canvas point [x_bp, y_bp] in basis points of the canvas extent.",
+            "items": false,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "maxItems": 4096,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "ring",
+        "observed_coverage_bp",
+        "outside"
+      ],
+      "type": "object"
+    },
+    "overlap_score_bp": {
+      "description": "Share of total influence that lies in more than one zone.",
+      "maximum": 10000,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "overlaps": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "score_bp": {
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "zones": {
+            "items": {
+              "maxLength": 120,
+              "minLength": 1,
+              "not": {
+                "pattern": "[^A-Za-z0-9_-]"
+              },
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "zones",
+          "score_bp"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "projection_digest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "view": {
+      "enum": [
+        "information_graph",
+        "task_graph"
+      ]
+    },
+    "zones": {
+      "items": {
+        "$ref": "#/$defs/zone"
+      },
+      "maxItems": 4096,
+      "minItems": 1,
+      "type": "array"
+    }
+  },
+  "required": [
+    "field_id",
+    "computed_at",
+    "view",
+    "projection_digest",
+    "granularity",
+    "zones",
+    "overlap_score_bp",
+    "honesty_boundary"
+  ],
+  "title": "ZoneOfInfluenceField/v1",
+  "type": "object"
+}

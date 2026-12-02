@@ -1,0 +1,547 @@
+{
+  "$defs": {
+    "binary_choice": {
+      "additionalProperties": false,
+      "properties": {
+        "choice_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "maxLength": 120,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "leads_to": {
+                "$ref": "#/$defs/leads_to"
+              }
+            },
+            "required": [
+              "label",
+              "leads_to"
+            ],
+            "type": "object"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "prompt": {
+          "maxLength": 400,
+          "pattern": "\\S",
+          "type": "string"
+        }
+      },
+      "required": [
+        "choice_id",
+        "prompt",
+        "options"
+      ],
+      "type": "object"
+    },
+    "goal_anchor": {
+      "additionalProperties": false,
+      "description": "Placement of a goal, coordinator trajectory or compass checkpoint on the outer frontier, pulling work outward.",
+      "properties": {
+        "bearing_mdeg": {
+          "maximum": 359999,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "radius_bp": {
+          "description": "Distance from the canvas center in basis points of the canvas radius; the outer frontier starts at 8000.",
+          "maximum": 10000,
+          "minimum": 8000,
+          "type": "integer"
+        },
+        "ring": {
+          "enum": [
+            "outer_frontier"
+          ]
+        },
+        "target_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        },
+        "target_kind": {
+          "enum": [
+            "goal",
+            "coordinator_trajectory",
+            "compass_checkpoint"
+          ]
+        }
+      },
+      "required": [
+        "target_id",
+        "target_kind",
+        "ring",
+        "radius_bp",
+        "bearing_mdeg"
+      ],
+      "type": "object"
+    },
+    "leads_to": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "preset": {
+              "enum": [
+                "objective_advancement",
+                "research_frontier_movement",
+                "overlap_and_execution",
+                "health_hotspots",
+                "recent_changes_and_wins"
+              ]
+            }
+          },
+          "required": [
+            "preset"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "slice_intent": {
+              "maxLength": 400,
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "slice_intent"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "canvas-slice-contract/v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "altitude": {
+            "const": "movement"
+          }
+        },
+        "required": [
+          "altitude"
+        ]
+      },
+      "then": {
+        "required": [
+          "movement_signals"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "representation": {
+            "enum": [
+              "raw_text",
+              "proof_chain"
+            ]
+          }
+        },
+        "required": [
+          "representation"
+        ]
+      },
+      "then": {
+        "properties": {
+          "altitude": {
+            "const": "evidence"
+          },
+          "raw_requested": {
+            "const": true
+          }
+        },
+        "required": [
+          "raw_requested"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "altitude": {
+            "const": "evidence"
+          },
+          "audience": {
+            "const": "human"
+          }
+        },
+        "required": [
+          "audience",
+          "altitude"
+        ]
+      },
+      "then": {
+        "required": [
+          "drill_down_of"
+        ]
+      }
+    }
+  ],
+  "description": "A visual slice a presentation agent composes on the canvas in answer to a human question. The agent compiles the graph query itself (the human never authors one) and presents a modeled representation, not a raw dump: raw text or proof chains appear only when explicitly requested, at evidence altitude. Human slices default to movement altitude (predictions, trajectories, revisions, overlap, wins, health deltas); a human evidence slice is a drill-down from another slice. Goals sit on the outer frontier through goal anchors and are never pinned to the center. Node maturity states (established, integrated, predicted, revised) use four distinct glyphs. At most two follow-up choices are offered, each binary.",
+  "properties": {
+    "altitude": {
+      "description": "Movement shows how things changed; evidence shows the raw derivations behind them.",
+      "enum": [
+        "movement",
+        "evidence"
+      ]
+    },
+    "audience": {
+      "enum": [
+        "human",
+        "agent"
+      ]
+    },
+    "compiled_query": {
+      "additionalProperties": false,
+      "description": "The graph query the agent compiled behind the slice, recorded by digest and query-optimized projection.",
+      "properties": {
+        "authored_by": {
+          "enum": [
+            "presentation_agent"
+          ]
+        },
+        "projection_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        },
+        "query_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "authored_by",
+        "projection_id",
+        "query_digest"
+      ],
+      "type": "object"
+    },
+    "composed_at": {
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$",
+      "type": "string"
+    },
+    "composed_by": {
+      "maxLength": 4096,
+      "pattern": "\\S",
+      "type": "string"
+    },
+    "drill_down_of": {
+      "description": "The slice this evidence slice drills down from.",
+      "maxLength": 120,
+      "minLength": 1,
+      "not": {
+        "pattern": "[^A-Za-z0-9_-]"
+      },
+      "type": "string"
+    },
+    "edge_types": {
+      "description": "Directed local references, stored once on the source record. A structural edge (has-part) lives on the parent; its inverse label part-of is never a stored predicate, and no record stores an edge back to its parent.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "predicate": {
+            "not": {
+              "anyOf": [
+                {
+                  "pattern": "[^a-z0-9_-]"
+                },
+                {
+                  "const": "part-of"
+                }
+              ]
+            },
+            "pattern": "^[a-z]",
+            "type": "string"
+          },
+          "target": {
+            "maxLength": 120,
+            "minLength": 1,
+            "not": {
+              "pattern": "[^A-Za-z0-9_-]"
+            },
+            "type": "string"
+          }
+        },
+        "required": [
+          "predicate",
+          "target"
+        ],
+        "type": "object"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "evidence_refs": {
+      "description": "Records behind the slice, reachable by drill-down.",
+      "items": {
+        "maxLength": 120,
+        "minLength": 1,
+        "not": {
+          "pattern": "[^A-Za-z0-9_-]"
+        },
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "figures": {
+      "description": "Artifact-linked figures shown in the slice.",
+      "items": {
+        "maxLength": 120,
+        "minLength": 1,
+        "not": {
+          "pattern": "[^A-Za-z0-9_-]"
+        },
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "follow_ups": {
+      "items": {
+        "$ref": "#/$defs/binary_choice"
+      },
+      "maxItems": 2,
+      "type": "array"
+    },
+    "layout": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "goal_anchors"
+                  ]
+                }
+              ]
+            }
+          },
+          "if": {
+            "properties": {
+              "goal_placement": {
+                "const": "goal_anchor"
+              }
+            },
+            "required": [
+              "goal_placement"
+            ]
+          },
+          "then": {
+            "required": [
+              "goal_anchors"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "goal_anchors": {
+          "items": {
+            "$ref": "#/$defs/goal_anchor"
+          },
+          "maxItems": 256,
+          "minItems": 1,
+          "type": "array"
+        },
+        "goal_placement": {
+          "enum": [
+            "goal_anchor",
+            "not_shown"
+          ]
+        }
+      },
+      "required": [
+        "goal_placement"
+      ],
+      "type": "object"
+    },
+    "maturity_legend": {
+      "description": "Glyphs for node maturity in the order established, integrated, predicted, revised; all four are distinct.",
+      "items": false,
+      "minItems": 4,
+      "prefixItems": [
+        {
+          "enum": [
+            "solid",
+            "outlined",
+            "dashed",
+            "dotted",
+            "hollow",
+            "ghosted",
+            "double_ring",
+            "hatched",
+            "haloed"
+          ]
+        },
+        {
+          "enum": [
+            "solid",
+            "outlined",
+            "dashed",
+            "dotted",
+            "hollow",
+            "ghosted",
+            "double_ring",
+            "hatched",
+            "haloed"
+          ]
+        },
+        {
+          "enum": [
+            "solid",
+            "outlined",
+            "dashed",
+            "dotted",
+            "hollow",
+            "ghosted",
+            "double_ring",
+            "hatched",
+            "haloed"
+          ]
+        },
+        {
+          "enum": [
+            "solid",
+            "outlined",
+            "dashed",
+            "dotted",
+            "hollow",
+            "ghosted",
+            "double_ring",
+            "hatched",
+            "haloed"
+          ]
+        }
+      ],
+      "type": "array",
+      "uniqueItems": true
+    },
+    "movement_signals": {
+      "items": {
+        "enum": [
+          "frontier_prediction",
+          "trajectory_movement",
+          "revision",
+          "objective_overlap",
+          "win",
+          "health_delta"
+        ]
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "preset": {
+      "description": "Pre-baked view preset the slice starts from; absent for a slice composed only from the question.",
+      "enum": [
+        "objective_advancement",
+        "research_frontier_movement",
+        "overlap_and_execution",
+        "health_hotspots",
+        "recent_changes_and_wins"
+      ]
+    },
+    "question": {
+      "additionalProperties": false,
+      "description": "The human question this slice answers.",
+      "properties": {
+        "asked_at": {
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 2000,
+          "pattern": "\\S",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "asked_at"
+      ],
+      "type": "object"
+    },
+    "raw_requested": {
+      "description": "True only when the human explicitly asked for raw text or a proof chain.",
+      "type": "boolean"
+    },
+    "representation": {
+      "enum": [
+        "graph",
+        "heatmap",
+        "zone_of_influence",
+        "timeline",
+        "diagram",
+        "animation",
+        "raw_text",
+        "proof_chain"
+      ]
+    },
+    "slice_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "not": {
+        "pattern": "[^A-Za-z0-9_-]"
+      },
+      "type": "string"
+    },
+    "view": {
+      "enum": [
+        "information_graph",
+        "task_graph",
+        "visual_explanation"
+      ]
+    }
+  },
+  "required": [
+    "slice_id",
+    "question",
+    "composed_by",
+    "composed_at",
+    "compiled_query",
+    "view",
+    "representation",
+    "audience",
+    "altitude",
+    "layout",
+    "maturity_legend",
+    "follow_ups"
+  ],
+  "title": "CanvasSliceContract/v1",
+  "type": "object"
+}

@@ -1,0 +1,980 @@
+{
+  "$defs": {
+    "element": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "from"
+                  ]
+                },
+                {
+                  "required": [
+                    "to"
+                  ]
+                }
+              ]
+            }
+          },
+          "if": {
+            "properties": {
+              "role": {
+                "const": "edge"
+              }
+            },
+            "required": [
+              "role"
+            ]
+          },
+          "then": {
+            "required": [
+              "from",
+              "to"
+            ]
+          }
+        },
+        {
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "members"
+                  ]
+                }
+              ]
+            }
+          },
+          "if": {
+            "properties": {
+              "role": {
+                "const": "group"
+              }
+            },
+            "required": [
+              "role"
+            ]
+          },
+          "then": {
+            "required": [
+              "members"
+            ]
+          }
+        }
+      ],
+      "description": "One diagram element. Every element carries at least one artifact link.",
+      "properties": {
+        "element_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        },
+        "from": {
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 400,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "links": {
+          "items": {
+            "$ref": "#/$defs/link"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "members": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "not": {
+              "pattern": "[^A-Za-z0-9_-]"
+            },
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "role": {
+          "enum": [
+            "node",
+            "edge",
+            "group",
+            "annotation"
+          ]
+        },
+        "to": {
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        }
+      },
+      "required": [
+        "element_id",
+        "role",
+        "label",
+        "links"
+      ],
+      "type": "object"
+    },
+    "link": {
+      "additionalProperties": false,
+      "description": "Typed, verifiable link from a diagram element to the artifact region behind it. Readers resolve the reverse direction (artifact region to figure elements) from the selector's artifact and anchor.",
+      "properties": {
+        "relation": {
+          "enum": [
+            "backs",
+            "explains",
+            "contrasts"
+          ]
+        },
+        "selector": {
+          "$ref": "#/$defs/selector"
+        }
+      },
+      "required": [
+        "relation",
+        "selector"
+      ],
+      "type": "object"
+    },
+    "selector": {
+      "description": "Typed fine logical selector: exactly one modality branch, each pairing a logical anchor with a physical locator over a digest-pinned artifact revision.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/selector_code"
+        },
+        {
+          "$ref": "#/$defs/selector_scene"
+        },
+        {
+          "$ref": "#/$defs/selector_model_3d"
+        },
+        {
+          "$ref": "#/$defs/selector_image"
+        },
+        {
+          "$ref": "#/$defs/selector_manuscript"
+        }
+      ]
+    },
+    "selector_anchor_status": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "stale_reason"
+                  ]
+                }
+              ]
+            }
+          },
+          "if": {
+            "properties": {
+              "state": {
+                "const": "stale"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "required": [
+              "stale_reason"
+            ]
+          }
+        },
+        {
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "relocated_from"
+                  ]
+                }
+              ]
+            }
+          },
+          "if": {
+            "properties": {
+              "state": {
+                "const": "relocated"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "required": [
+              "relocated_from"
+            ]
+          }
+        }
+      ],
+      "description": "Deterministic anchor check against a revision: fresh, relocated (the logical anchor moved and the physical locator was recomputed) or stale (with its reason). A stale anchor is reported, never silently re-pointed.",
+      "properties": {
+        "relocated_from": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "stale_reason": {
+          "enum": [
+            "logical_anchor_missing",
+            "content_changed",
+            "artifact_removed"
+          ]
+        },
+        "state": {
+          "enum": [
+            "fresh",
+            "relocated",
+            "stale"
+          ]
+        },
+        "verified_against": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "verified_against"
+      ],
+      "type": "object"
+    },
+    "selector_artifact": {
+      "additionalProperties": false,
+      "description": "The artifact and the exact revision (SHA-256 of its bytes) the selector was resolved against.",
+      "properties": {
+        "artifact_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        },
+        "content_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "content_digest"
+      ],
+      "type": "object"
+    },
+    "selector_code": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_status": {
+          "$ref": "#/$defs/selector_anchor_status"
+        },
+        "artifact": {
+          "$ref": "#/$defs/selector_artifact"
+        },
+        "ast_kind": {
+          "enum": [
+            "module",
+            "type",
+            "function",
+            "method",
+            "field",
+            "block",
+            "statement",
+            "expression",
+            "import"
+          ]
+        },
+        "lines": {
+          "additionalProperties": false,
+          "description": "Physical locator: one-based inclusive line span at the bound revision.",
+          "properties": {
+            "end": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "start": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "start",
+            "end"
+          ],
+          "type": "object"
+        },
+        "modality": {
+          "const": "code"
+        },
+        "path": {
+          "description": "Repository-relative path with forward slashes: no drive, no leading slash, no '..' segment.",
+          "maxLength": 1024,
+          "not": {
+            "pattern": "(^|/)\\.\\.(/|$)"
+          },
+          "pattern": "^[^/\\\\:\\s][^\\\\:]*$",
+          "type": "string"
+        },
+        "symbol_path": {
+          "description": "Logical anchor: enclosing symbols from outermost to innermost.",
+          "items": {
+            "maxLength": 400,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "modality",
+        "artifact",
+        "anchor_status",
+        "path",
+        "symbol_path",
+        "ast_kind",
+        "lines"
+      ],
+      "type": "object"
+    },
+    "selector_image": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_status": {
+          "$ref": "#/$defs/selector_anchor_status"
+        },
+        "artifact": {
+          "$ref": "#/$defs/selector_artifact"
+        },
+        "layer_path": {
+          "description": "Logical anchor: layer or group names from root to target.",
+          "items": {
+            "maxLength": 400,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "type": "array"
+        },
+        "mask": {
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "box": {
+                  "additionalProperties": false,
+                  "description": "Axis-aligned region in basis points of the frame; width and height are never empty.",
+                  "properties": {
+                    "h_bp": {
+                      "maximum": 10000,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "w_bp": {
+                      "maximum": 10000,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "x_bp": {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "y_bp": {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "x_bp",
+                    "y_bp",
+                    "w_bp",
+                    "h_bp"
+                  ],
+                  "type": "object"
+                },
+                "kind": {
+                  "const": "rect"
+                }
+              },
+              "required": [
+                "kind",
+                "box"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "polygon"
+                },
+                "ring": {
+                  "description": "Closed polygon; the last point joins the first.",
+                  "items": {
+                    "description": "Canvas point [x_bp, y_bp] in basis points of the canvas extent.",
+                    "items": false,
+                    "minItems": 2,
+                    "prefixItems": [
+                      {
+                        "maximum": 10000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "maximum": 10000,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  "maxItems": 4096,
+                  "minItems": 3,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "kind",
+                "ring"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "bitmap"
+                },
+                "mask_digest": {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "mask_digest"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "modality": {
+          "const": "image"
+        }
+      },
+      "required": [
+        "modality",
+        "artifact",
+        "anchor_status",
+        "layer_path",
+        "mask"
+      ],
+      "type": "object"
+    },
+    "selector_manuscript": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_status": {
+          "$ref": "#/$defs/selector_anchor_status"
+        },
+        "artifact": {
+          "$ref": "#/$defs/selector_artifact"
+        },
+        "chapter_id": {
+          "maxLength": 400,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "modality": {
+          "const": "manuscript"
+        },
+        "passage": {
+          "additionalProperties": false,
+          "description": "Physical locator: one-based inclusive paragraph span within the chapter.",
+          "properties": {
+            "first_paragraph": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "last_paragraph": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "first_paragraph",
+            "last_paragraph"
+          ],
+          "type": "object"
+        },
+        "quote_digest": {
+          "description": "SHA-256 of the exact quoted passage text, used to re-anchor after edits.",
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "modality",
+        "artifact",
+        "anchor_status",
+        "chapter_id",
+        "passage",
+        "quote_digest"
+      ],
+      "type": "object"
+    },
+    "selector_model_3d": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_status": {
+          "$ref": "#/$defs/selector_anchor_status"
+        },
+        "artifact": {
+          "$ref": "#/$defs/selector_artifact"
+        },
+        "element": {
+          "enum": [
+            "mesh",
+            "node",
+            "camera"
+          ]
+        },
+        "modality": {
+          "const": "model_3d"
+        },
+        "node_path": {
+          "description": "Logical anchor: scene-graph node names from root to target.",
+          "items": {
+            "maxLength": 400,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "type": "array"
+        },
+        "primitive_index": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "modality",
+        "artifact",
+        "anchor_status",
+        "node_path",
+        "element"
+      ],
+      "type": "object"
+    },
+    "selector_scene": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_status": {
+          "$ref": "#/$defs/selector_anchor_status"
+        },
+        "artifact": {
+          "$ref": "#/$defs/selector_artifact"
+        },
+        "modality": {
+          "const": "scene"
+        },
+        "roi": {
+          "additionalProperties": false,
+          "description": "Axis-aligned region in basis points of the frame; width and height are never empty.",
+          "properties": {
+            "h_bp": {
+              "maximum": 10000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "w_bp": {
+              "maximum": 10000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "x_bp": {
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "y_bp": {
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "x_bp",
+            "y_bp",
+            "w_bp",
+            "h_bp"
+          ],
+          "type": "object"
+        },
+        "scene_id": {
+          "maxLength": 400,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "shot_id": {
+          "maxLength": 400,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "timecode": {
+          "additionalProperties": false,
+          "description": "Physical locator: half-open millisecond interval at the bound revision.",
+          "properties": {
+            "end_ms": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "start_ms": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "start_ms",
+            "end_ms"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "modality",
+        "artifact",
+        "anchor_status",
+        "scene_id",
+        "shot_id",
+        "timecode",
+        "roi"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "artifact-linked-figure/v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "toolkit": {
+            "const": "codebase"
+          }
+        },
+        "required": [
+          "toolkit"
+        ]
+      },
+      "then": {
+        "properties": {
+          "elements": {
+            "items": {
+              "properties": {
+                "links": {
+                  "items": {
+                    "properties": {
+                      "selector": {
+                        "properties": {
+                          "modality": {
+                            "const": "code"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "toolkit": {
+            "const": "scene"
+          }
+        },
+        "required": [
+          "toolkit"
+        ]
+      },
+      "then": {
+        "properties": {
+          "elements": {
+            "items": {
+              "properties": {
+                "links": {
+                  "items": {
+                    "properties": {
+                      "selector": {
+                        "properties": {
+                          "modality": {
+                            "const": "scene"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "toolkit": {
+            "const": "model_3d"
+          }
+        },
+        "required": [
+          "toolkit"
+        ]
+      },
+      "then": {
+        "properties": {
+          "elements": {
+            "items": {
+              "properties": {
+                "links": {
+                  "items": {
+                    "properties": {
+                      "selector": {
+                        "properties": {
+                          "modality": {
+                            "const": "model_3d"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "toolkit": {
+            "const": "image"
+          }
+        },
+        "required": [
+          "toolkit"
+        ]
+      },
+      "then": {
+        "properties": {
+          "elements": {
+            "items": {
+              "properties": {
+                "links": {
+                  "items": {
+                    "properties": {
+                      "selector": {
+                        "properties": {
+                          "modality": {
+                            "const": "image"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "toolkit": {
+            "const": "manuscript"
+          }
+        },
+        "required": [
+          "toolkit"
+        ]
+      },
+      "then": {
+        "properties": {
+          "elements": {
+            "items": {
+              "properties": {
+                "links": {
+                  "items": {
+                    "properties": {
+                      "selector": {
+                        "properties": {
+                          "modality": {
+                            "const": "manuscript"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "description": "An agent-generated canvas diagram that slices one aspect of a graph through a domain presentation toolkit. Every element links to the exact artifact regions behind it through a typed ArtifactRegionSelector (the same definitions as artifact-region-selector/v1), so a reader can move from a diagram relationship straight into the artifact. A single-domain toolkit admits only its own modality; cross_modal admits any.",
+  "properties": {
+    "aspect": {
+      "enum": [
+        "architecture",
+        "capabilities",
+        "algorithms",
+        "dependencies",
+        "smells",
+        "relationships",
+        "continuity",
+        "composition"
+      ]
+    },
+    "composed_at": {
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$",
+      "type": "string"
+    },
+    "composed_by": {
+      "maxLength": 4096,
+      "pattern": "\\S",
+      "type": "string"
+    },
+    "edge_types": {
+      "description": "Directed local references, stored once on the source record. A structural edge (has-part) lives on the parent; its inverse label part-of is never a stored predicate, and no record stores an edge back to its parent.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "predicate": {
+            "not": {
+              "anyOf": [
+                {
+                  "pattern": "[^a-z0-9_-]"
+                },
+                {
+                  "const": "part-of"
+                }
+              ]
+            },
+            "pattern": "^[a-z]",
+            "type": "string"
+          },
+          "target": {
+            "maxLength": 120,
+            "minLength": 1,
+            "not": {
+              "pattern": "[^A-Za-z0-9_-]"
+            },
+            "type": "string"
+          }
+        },
+        "required": [
+          "predicate",
+          "target"
+        ],
+        "type": "object"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "elements": {
+      "items": {
+        "$ref": "#/$defs/element"
+      },
+      "maxItems": 4096,
+      "minItems": 1,
+      "type": "array"
+    },
+    "figure_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "not": {
+        "pattern": "[^A-Za-z0-9_-]"
+      },
+      "type": "string"
+    },
+    "projection_digest": {
+      "description": "SHA-256 of the graph projection the figure was composed from.",
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "title": {
+      "maxLength": 400,
+      "pattern": "\\S",
+      "type": "string"
+    },
+    "toolkit": {
+      "enum": [
+        "codebase",
+        "scene",
+        "model_3d",
+        "image",
+        "manuscript",
+        "cross_modal"
+      ]
+    }
+  },
+  "required": [
+    "figure_id",
+    "title",
+    "toolkit",
+    "aspect",
+    "composed_by",
+    "composed_at",
+    "projection_digest",
+    "elements"
+  ],
+  "title": "ArtifactLinkedFigure/v1",
+  "type": "object"
+}

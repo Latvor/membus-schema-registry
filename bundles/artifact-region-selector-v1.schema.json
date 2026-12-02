@@ -1,0 +1,538 @@
+{
+  "$defs": {
+    "selector": {
+      "description": "Typed fine logical selector: exactly one modality branch, each pairing a logical anchor with a physical locator over a digest-pinned artifact revision.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/selector_code"
+        },
+        {
+          "$ref": "#/$defs/selector_scene"
+        },
+        {
+          "$ref": "#/$defs/selector_model_3d"
+        },
+        {
+          "$ref": "#/$defs/selector_image"
+        },
+        {
+          "$ref": "#/$defs/selector_manuscript"
+        }
+      ]
+    },
+    "selector_anchor_status": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "stale_reason"
+                  ]
+                }
+              ]
+            }
+          },
+          "if": {
+            "properties": {
+              "state": {
+                "const": "stale"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "required": [
+              "stale_reason"
+            ]
+          }
+        },
+        {
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "relocated_from"
+                  ]
+                }
+              ]
+            }
+          },
+          "if": {
+            "properties": {
+              "state": {
+                "const": "relocated"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "required": [
+              "relocated_from"
+            ]
+          }
+        }
+      ],
+      "description": "Deterministic anchor check against a revision: fresh, relocated (the logical anchor moved and the physical locator was recomputed) or stale (with its reason). A stale anchor is reported, never silently re-pointed.",
+      "properties": {
+        "relocated_from": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "stale_reason": {
+          "enum": [
+            "logical_anchor_missing",
+            "content_changed",
+            "artifact_removed"
+          ]
+        },
+        "state": {
+          "enum": [
+            "fresh",
+            "relocated",
+            "stale"
+          ]
+        },
+        "verified_against": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "verified_against"
+      ],
+      "type": "object"
+    },
+    "selector_artifact": {
+      "additionalProperties": false,
+      "description": "The artifact and the exact revision (SHA-256 of its bytes) the selector was resolved against.",
+      "properties": {
+        "artifact_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        },
+        "content_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "content_digest"
+      ],
+      "type": "object"
+    },
+    "selector_code": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_status": {
+          "$ref": "#/$defs/selector_anchor_status"
+        },
+        "artifact": {
+          "$ref": "#/$defs/selector_artifact"
+        },
+        "ast_kind": {
+          "enum": [
+            "module",
+            "type",
+            "function",
+            "method",
+            "field",
+            "block",
+            "statement",
+            "expression",
+            "import"
+          ]
+        },
+        "lines": {
+          "additionalProperties": false,
+          "description": "Physical locator: one-based inclusive line span at the bound revision.",
+          "properties": {
+            "end": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "start": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "start",
+            "end"
+          ],
+          "type": "object"
+        },
+        "modality": {
+          "const": "code"
+        },
+        "path": {
+          "description": "Repository-relative path with forward slashes: no drive, no leading slash, no '..' segment.",
+          "maxLength": 1024,
+          "not": {
+            "pattern": "(^|/)\\.\\.(/|$)"
+          },
+          "pattern": "^[^/\\\\:\\s][^\\\\:]*$",
+          "type": "string"
+        },
+        "symbol_path": {
+          "description": "Logical anchor: enclosing symbols from outermost to innermost.",
+          "items": {
+            "maxLength": 400,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "modality",
+        "artifact",
+        "anchor_status",
+        "path",
+        "symbol_path",
+        "ast_kind",
+        "lines"
+      ],
+      "type": "object"
+    },
+    "selector_image": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_status": {
+          "$ref": "#/$defs/selector_anchor_status"
+        },
+        "artifact": {
+          "$ref": "#/$defs/selector_artifact"
+        },
+        "layer_path": {
+          "description": "Logical anchor: layer or group names from root to target.",
+          "items": {
+            "maxLength": 400,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "type": "array"
+        },
+        "mask": {
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "box": {
+                  "additionalProperties": false,
+                  "description": "Axis-aligned region in basis points of the frame; width and height are never empty.",
+                  "properties": {
+                    "h_bp": {
+                      "maximum": 10000,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "w_bp": {
+                      "maximum": 10000,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "x_bp": {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "y_bp": {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "x_bp",
+                    "y_bp",
+                    "w_bp",
+                    "h_bp"
+                  ],
+                  "type": "object"
+                },
+                "kind": {
+                  "const": "rect"
+                }
+              },
+              "required": [
+                "kind",
+                "box"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "polygon"
+                },
+                "ring": {
+                  "description": "Closed polygon; the last point joins the first.",
+                  "items": {
+                    "description": "Canvas point [x_bp, y_bp] in basis points of the canvas extent.",
+                    "items": false,
+                    "minItems": 2,
+                    "prefixItems": [
+                      {
+                        "maximum": 10000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "maximum": 10000,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  "maxItems": 4096,
+                  "minItems": 3,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "kind",
+                "ring"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "bitmap"
+                },
+                "mask_digest": {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "mask_digest"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "modality": {
+          "const": "image"
+        }
+      },
+      "required": [
+        "modality",
+        "artifact",
+        "anchor_status",
+        "layer_path",
+        "mask"
+      ],
+      "type": "object"
+    },
+    "selector_manuscript": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_status": {
+          "$ref": "#/$defs/selector_anchor_status"
+        },
+        "artifact": {
+          "$ref": "#/$defs/selector_artifact"
+        },
+        "chapter_id": {
+          "maxLength": 400,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "modality": {
+          "const": "manuscript"
+        },
+        "passage": {
+          "additionalProperties": false,
+          "description": "Physical locator: one-based inclusive paragraph span within the chapter.",
+          "properties": {
+            "first_paragraph": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "last_paragraph": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "first_paragraph",
+            "last_paragraph"
+          ],
+          "type": "object"
+        },
+        "quote_digest": {
+          "description": "SHA-256 of the exact quoted passage text, used to re-anchor after edits.",
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "modality",
+        "artifact",
+        "anchor_status",
+        "chapter_id",
+        "passage",
+        "quote_digest"
+      ],
+      "type": "object"
+    },
+    "selector_model_3d": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_status": {
+          "$ref": "#/$defs/selector_anchor_status"
+        },
+        "artifact": {
+          "$ref": "#/$defs/selector_artifact"
+        },
+        "element": {
+          "enum": [
+            "mesh",
+            "node",
+            "camera"
+          ]
+        },
+        "modality": {
+          "const": "model_3d"
+        },
+        "node_path": {
+          "description": "Logical anchor: scene-graph node names from root to target.",
+          "items": {
+            "maxLength": 400,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "type": "array"
+        },
+        "primitive_index": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "modality",
+        "artifact",
+        "anchor_status",
+        "node_path",
+        "element"
+      ],
+      "type": "object"
+    },
+    "selector_scene": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_status": {
+          "$ref": "#/$defs/selector_anchor_status"
+        },
+        "artifact": {
+          "$ref": "#/$defs/selector_artifact"
+        },
+        "modality": {
+          "const": "scene"
+        },
+        "roi": {
+          "additionalProperties": false,
+          "description": "Axis-aligned region in basis points of the frame; width and height are never empty.",
+          "properties": {
+            "h_bp": {
+              "maximum": 10000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "w_bp": {
+              "maximum": 10000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "x_bp": {
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "y_bp": {
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "x_bp",
+            "y_bp",
+            "w_bp",
+            "h_bp"
+          ],
+          "type": "object"
+        },
+        "scene_id": {
+          "maxLength": 400,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "shot_id": {
+          "maxLength": 400,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "timecode": {
+          "additionalProperties": false,
+          "description": "Physical locator: half-open millisecond interval at the bound revision.",
+          "properties": {
+            "end_ms": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "start_ms": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "start_ms",
+            "end_ms"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "modality",
+        "artifact",
+        "anchor_status",
+        "scene_id",
+        "shot_id",
+        "timecode",
+        "roi"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "artifact-region-selector/v1",
+  "$ref": "#/$defs/selector",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A fine logical selector over one region of a digest-pinned artifact: code (symbol path, AST kind and line span), scene (scene, shot, timecode and region of interest), 3D model (scene-graph node path and mesh, node or camera), image (layer path and mask) or manuscript (chapter, paragraph span and quote digest). The logical anchor survives routine edits; the physical locator is recomputed against each revision, and anchor_status reports relocation or staleness deterministically. An empty or ungrounded selector is refused.",
+  "title": "ArtifactRegionSelector/v1"
+}

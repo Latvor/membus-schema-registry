@@ -495,6 +495,111 @@
       "file": "compute-continuation-v1.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "canvas-slice-contract",
+        "sha256": "6ae27be25ebd8d94ce6fb3f81c5c9705a9bf5a4fc02a9156aac1ebe8bf475222",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "canvas-slice-contract/v1"
+      },
+      "source_ref": "registry-authored:bundles/canvas-slice-contract-v1.schema.json",
+      "file": "canvas-slice-contract-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "artifact-region-selector",
+        "sha256": "1c4f2c1fbdc287f9c502ffd69eff2c82172526380775e57d89576e4f689983ad",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "artifact-region-selector/v1"
+      },
+      "source_ref": "registry-authored:bundles/artifact-region-selector-v1.schema.json",
+      "file": "artifact-region-selector-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "artifact-linked-figure",
+        "sha256": "7224463a4420426d8d2ca201e0c7b4ac148f2d1c4470042cba92a67a578164d8",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "artifact-linked-figure/v1"
+      },
+      "source_ref": "registry-authored:bundles/artifact-linked-figure-v1.schema.json",
+      "file": "artifact-linked-figure-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "product-capture-bundle",
+        "sha256": "69df597e9699effaa58bd8c941a3805e95ebfebad80e42c81950aeae60422f0f",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "product-capture-bundle/v1"
+      },
+      "source_ref": "registry-authored:bundles/product-capture-bundle-v1.schema.json",
+      "file": "product-capture-bundle-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "zone-of-influence-field",
+        "sha256": "dd58a2f53c268555b5a681a8bcb15211c87d96f420cf91b3c680ad788640a5dd",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "zone-of-influence-field/v1"
+      },
+      "source_ref": "registry-authored:bundles/zone-of-influence-field-v1.schema.json",
+      "file": "zone-of-influence-field-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "delivery-win-event",
+        "sha256": "841597286fa54edbff79bc2446c9a3160781d3a3873e8a005ba42ae8ae892764",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "delivery-win-event/v1"
+      },
+      "source_ref": "registry-authored:bundles/delivery-win-event-v1.schema.json",
+      "file": "delivery-win-event-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "persistent-hotspot-alert",
+        "sha256": "50ca9cf5e5c94d13fdc0d9961deb3b13a8f11d51f14d2903c0f83eae53ce2dfe",
+        "version": {
+          "minor": 0,
+          "major": 1
+        },
+        "wire_id": "persistent-hotspot-alert/v1"
+      },
+      "source_ref": "registry-authored:bundles/persistent-hotspot-alert-v1.schema.json",
+      "file": "persistent-hotspot-alert-v1.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
     }
   ]
 }
