@@ -501,6 +501,118 @@ fn schema_superset_rules() {
 }
 
 #[test]
+fn schema_superset_enforces_open_and_schema_additional_properties() {
+    let check = |old: Value, new: Value| {
+        let mut out = Vec::new();
+        schema_accepts_superset(&old, &new, "$", &mut out);
+        out
+    };
+
+    // Open object: adding a typed property narrows previously accepted records.
+    let open_narrow = check(
+        json!({"type":"object","properties":{"title":{"type":"string"}}}),
+        json!({"type":"object","properties":{"title":{"type":"string"},"count":{"type":"integer"}}}),
+    );
+    assert_eq!(open_narrow.len(), 1, "{open_narrow:?}");
+    assert!(open_narrow[0].contains("$.properties.count"), "{open_narrow:?}");
+
+    // Open object: adding an annotation-only / permissive property remains a superset.
+    assert!(check(
+        json!({"type":"object","properties":{"title":{"type":"string"}}}),
+        json!({"type":"object","properties":{"title":{"type":"string"},"note":{"description":"any value"}}}),
+    )
+    .is_empty());
+
+    // Schema-valued additionalProperties in old: adding a wider property passes, narrower fails.
+    assert!(check(
+        json!({"type":"object","additionalProperties":{"type":"string"}}),
+        json!({"type":"object","additionalProperties":{"type":"string"},"properties":{"note":{"type":["string","null"]}}}),
+    )
+    .is_empty());
+    assert_eq!(
+        check(
+            json!({"type":"object","additionalProperties":{"type":"string"}}),
+            json!({"type":"object","additionalProperties":{"type":"string"},"properties":{"count":{"type":"integer"}}}),
+        )
+        .len(),
+        1
+    );
+
+    // Schema-valued additionalProperties in new: removing an incompatible property fails.
+    let removed_narrow = check(
+        json!({"type":"object","properties":{"count":{"type":"integer"}},"additionalProperties":{"type":"string"}}),
+        json!({"type":"object","additionalProperties":{"type":"string"}}),
+    );
+    assert_eq!(removed_narrow.len(), 1, "{removed_narrow:?}");
+    assert!(removed_narrow[0].contains("$.properties.count"), "{removed_narrow:?}");
+
+    // Schema-valued additionalProperties in new: removing a compatible property passes.
+    assert!(check(
+        json!({"type":"object","properties":{"tag":{"type":"string"}},"additionalProperties":{"type":"string"}}),
+        json!({"type":"object","additionalProperties":{"type":"string"}}),
+    )
+    .is_empty());
+
+    // Removing $defs or definitions is refused conservatively.
+    let dropped_defs = check(
+        json!({"type":"object","$defs":{"item":{"type":"string"}}}),
+        json!({"type":"object"}),
+    );
+    assert_eq!(dropped_defs.len(), 1, "{dropped_defs:?}");
+    assert!(dropped_defs[0].contains("$.$defs"), "{dropped_defs:?}");
+
+    // Removing patternProperties under constrained additionalProperties is refused; under open it passes.
+    let dropped_pattern_closed = check(
+        json!({"type":"object","patternProperties":{"^x-":{"type":"integer"}},"additionalProperties":false}),
+        json!({"type":"object","additionalProperties":false}),
+    );
+    assert_eq!(dropped_pattern_closed.len(), 1, "{dropped_pattern_closed:?}");
+    assert!(
+        dropped_pattern_closed[0].contains("$.patternProperties"),
+        "{dropped_pattern_closed:?}"
+    );
+    assert!(check(
+        json!({"type":"object","patternProperties":{"^x-":{"type":"integer"}}}),
+        json!({"type":"object"}),
+    )
+    .is_empty());
+}
+
+#[test]
+fn conflicting_inverse_declarations_are_refused() {
+    let mut f = Fixture::new();
+    let s = task_schema();
+    let base = f.domain("base.json", domain("work", json!("1"), &[HAS_PART], s.clone()));
+
+    // Overriding built-in has-part -> part-of with a conflicting inverse.
+    let mut conflict_builtin = domain("work", json!("2"), &[HAS_PART], s.clone());
+    conflict_builtin["relation_vocabulary"]["inverses"] = json!({HAS_PART: "belongs-to"});
+    let b = f.domain("b.json", conflict_builtin);
+    let r = check_edition_migration(
+        &f.system(std::slice::from_ref(&base), bind(&s), json!({})),
+        &f.system(&[b], bind(&s), json!({})),
+        &none(),
+    );
+    assert_eq!(vcodes(&r), ["inverse-ambiguous"]);
+    assert_eq!(r.violations[0].subject, HAS_PART);
+
+    // Two sibling domains disagreeing on the inverse of a custom predicate.
+    let mut d1 = domain("work", json!("2"), &[HAS_PART, "contains-step"], s.clone());
+    d1["relation_vocabulary"]["inverses"] = json!({"contains-step": "step-of"});
+    let mut d2 = domain("extra", json!("1"), &["contains-step"], s.clone());
+    d2["relation_vocabulary"]["inverses"] = json!({"contains-step": "inside-step"});
+    let p1 = f.domain("d1.json", d1);
+    let p2 = f.domain("d2.json", d2);
+    let r = check_edition_migration(
+        &f.system(&[base], bind(&s), json!({})),
+        &f.system(&[p1, p2], bind(&s), json!({})),
+        &none(),
+    );
+    assert_eq!(vcodes(&r), ["inverse-ambiguous"]);
+    assert_eq!(r.violations[0].subject, "contains-step");
+}
+
+#[test]
 fn requirements_and_ambiguity() {
     let mut f = Fixture::new();
     let s = task_schema();

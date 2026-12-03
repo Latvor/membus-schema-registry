@@ -1045,3 +1045,58 @@ fn negotiate_live_distinguishes_retired_from_unpublished_and_preserves_digest_pr
     assert!(matches!(err, Error::Retired));
     assert_eq!(err.code(), "retired");
 }
+
+#[test]
+fn retire_checks_deadline_before_cas() {
+    struct SlowReadStore {
+        inner: Memory,
+        delay: Duration,
+    }
+    impl Store for SlowReadStore {
+        fn get(&mut self, key: &str, d: Deadline) -> Result<Option<CommittedValue>> {
+            let res = self.inner.get(key, d);
+            std::thread::sleep(self.delay);
+            res
+        }
+        fn cas(
+            &mut self,
+            key: &str,
+            expected: u64,
+            bytes: &[u8],
+            op: &str,
+            d: Deadline,
+        ) -> Result<u64> {
+            self.inner.cas(key, expected, bytes, op, d)
+        }
+    }
+
+    let a = doc(0, b"active");
+    let mut seed = Registry {
+        store: Memory::default(),
+    };
+    let pub_res = seed.publish(&a, 0, "p1", &policy(), d()).unwrap();
+    let writes_before = seed.store.writes;
+
+    let mut slow = Registry {
+        store: SlowReadStore {
+            inner: seed.store,
+            delay: Duration::from_millis(30),
+        },
+    };
+    let tight = Deadline {
+        unix_ms: membus::now_ms() + 10,
+        local: Instant::now() + Duration::from_millis(10),
+    };
+    let err = slow
+        .retire(
+            &a.identity,
+            pub_res.catalogue_revision,
+            "expired-before-cas",
+            "r-timeout",
+            &policy(),
+            tight,
+        )
+        .unwrap_err();
+    assert!(matches!(err, Error::Deadline));
+    assert_eq!(slow.store.inner.writes, writes_before);
+}

@@ -391,6 +391,7 @@ impl<S: Store> Registry<S> {
         if bytes.len() > MAX_CATALOGUE {
             return Err(Error::CatalogueFull);
         }
+        budget(d)?;
         head.revision = self.store.cas(
             &catalogue_key(&identity.family)?,
             expected,

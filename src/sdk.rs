@@ -74,7 +74,11 @@ impl<T: Transport> SdkStore<T> {
 impl<T: Transport> Store for SdkStore<T> {
     fn get_many(&mut self, keys: &[String], d: Deadline) -> Result<Vec<Option<CommittedValue>>> {
         let n = self.client.negotiated();
-        let batch = ((n.max_frame.saturating_sub(2048)) / (n.max_value + 32))
+        if n.max_batch == 0 {
+            return Err(Error::Invalid("max_batch"));
+        }
+        let denom = n.max_value.saturating_add(32).max(1);
+        let batch = ((n.max_frame.saturating_sub(2048)) / denom)
             .max(1)
             .min(n.max_batch);
         let mut out = vec![];
