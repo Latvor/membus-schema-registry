@@ -67,8 +67,20 @@ fn check_properties(
         }
     }
 
+    // A name an old pattern matched was governed by that pattern rather than by
+    // additionalProperties; without matching the regex, its old constraint is unknown.
+    let old_patterns = old_obj
+        .get("patternProperties")
+        .and_then(Value::as_object)
+        .is_some_and(|p| !p.is_empty());
     for (name, sb) in pb {
         if pa.contains_key(name) {
+            continue;
+        }
+        if old_patterns && !is_permissive_schema(sb) {
+            out.push(format!(
+                "{here}.{name}: adds constraining property while patternProperties may govern it"
+            ));
             continue;
         }
         match old_additional {
@@ -149,6 +161,28 @@ fn check_keyword(
             None => {}
             Some(_) => out.push(format!("{here}: changed and cannot be proven compatible")),
         },
+        // Without prefixItems, items and unevaluatedItems apply from the first element.
+        "prefixItems" => match b {
+            None if ["items", "unevaluatedItems"]
+                .iter()
+                .any(|k| new_obj.get(*k).is_some_and(|s| !is_permissive_schema(s))) =>
+            {
+                out.push(format!(
+                    "{here}: removes prefixItems while items is constrained"
+                ));
+            }
+            None => {}
+            Some(_) => out.push(format!("{here}: changed and cannot be proven compatible")),
+        },
+        // `contains` without minContains requires at least one match.
+        "minContains" => {
+            let default = new_obj.contains_key("contains").then_some(1.0);
+            match (a.and_then(Value::as_f64), b.map_or(default, Value::as_f64)) {
+                (_, None) if b.is_none() => {}
+                (Some(x), Some(y)) if y <= x => {}
+                _ => out.push(format!("{here}: raises a lower bound")),
+            }
+        }
         "$defs" | "definitions" => {
             out.push(format!("{here}: changed and cannot be proven compatible"));
         }
@@ -193,6 +227,15 @@ pub fn schema_accepts_superset(old: &Value, new: &Value, at: &str, out: &mut Vec
         }
         return;
     };
+    // unevaluatedProperties/unevaluatedItems depend on every sibling applicator,
+    // so no other change at this level can be proven compatible under them.
+    for k in ["unevaluatedProperties", "unevaluatedItems"] {
+        if n.get(k).is_some_and(|s| !is_permissive_schema(s)) {
+            out.push(format!(
+                "{at}: changes a schema constrained by {k} and cannot be proven compatible"
+            ));
+        }
+    }
     let keys: BTreeSet<&String> = o.keys().chain(n.keys()).collect();
     for k in keys {
         let (a, b) = (o.get(k), n.get(k));

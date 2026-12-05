@@ -579,6 +579,99 @@ fn schema_superset_enforces_open_and_schema_additional_properties() {
 }
 
 #[test]
+fn schema_superset_refuses_removing_keywords_that_shield_siblings() {
+    let check = |old: Value, new: Value| {
+        let mut out = Vec::new();
+        schema_accepts_superset(&old, &new, "$", &mut out);
+        out
+    };
+
+    // Closed tuple: without prefixItems, `items: false` rejects every element,
+    // so [3, 4] is no longer accepted.
+    let tuple = json!({"type":"array","prefixItems":[{"type":"integer"},{"type":"integer"}],"items":false,"minItems":2});
+    let dropped_tuple = check(
+        tuple.clone(),
+        json!({"type":"array","items":false,"minItems":2}),
+    );
+    assert_eq!(dropped_tuple.len(), 1, "{dropped_tuple:?}");
+    assert!(
+        dropped_tuple[0].contains("$.prefixItems"),
+        "{dropped_tuple:?}"
+    );
+    // A typed `items` would now also apply to the first element.
+    assert_eq!(
+        check(
+            json!({"prefixItems":[{"type":"string"}],"items":{"type":"integer"}}),
+            json!({"items":{"type":"integer"}}),
+        )
+        .len(),
+        1
+    );
+    // Opening the tail or dropping both keywords still widens.
+    assert!(check(
+        tuple.clone(),
+        json!({"type":"array","prefixItems":[{"type":"integer"},{"type":"integer"}],"minItems":2})
+    )
+    .is_empty());
+    assert!(check(tuple, json!({"type":"array","minItems":2})).is_empty());
+    // The same idiom in a released bundle schema.
+    let bundled: Value = serde_json::from_str(include_str!(
+        "../bundles/canvas-slice-contract-v1.schema.json"
+    ))
+    .unwrap();
+    let mut rewritten = bundled.clone();
+    rewritten["properties"]["maturity_legend"]
+        .as_object_mut()
+        .unwrap()
+        .remove("prefixItems");
+    let dropped_bundled = check(bundled, rewritten);
+    assert_eq!(dropped_bundled.len(), 1, "{dropped_bundled:?}");
+    assert!(
+        dropped_bundled[0].contains("$.properties.maturity_legend.prefixItems"),
+        "{dropped_bundled:?}"
+    );
+
+    // `contains` alone means at least one match; dropping minContains: 0 narrows.
+    let dropped_min_contains = check(
+        json!({"contains":{"type":"string"},"minContains":0}),
+        json!({"contains":{"type":"string"}}),
+    );
+    assert_eq!(dropped_min_contains.len(), 1, "{dropped_min_contains:?}");
+    assert!(check(
+        json!({"contains":{"type":"string"},"minContains":2}),
+        json!({"contains":{"type":"string"}}),
+    )
+    .is_empty());
+
+    // unevaluatedProperties depends on every sibling applicator.
+    let unevaluated = check(
+        json!({"properties":{"x":{}},"unevaluatedProperties":false}),
+        json!({"unevaluatedProperties":false}),
+    );
+    assert!(
+        unevaluated.iter().any(|p| p.contains("unevaluated")),
+        "{unevaluated:?}"
+    );
+
+    // A name matched by an old pattern was governed by that pattern, not by
+    // additionalProperties, so a new typed property for it cannot be proven.
+    let pattern_governed = check(
+        json!({"patternProperties":{"^x":{}},"additionalProperties":false}),
+        json!({"properties":{"xa":{"type":"string"}},"patternProperties":{"^x":{}},"additionalProperties":false}),
+    );
+    assert_eq!(pattern_governed.len(), 1, "{pattern_governed:?}");
+    assert!(
+        pattern_governed[0].contains("$.properties.xa"),
+        "{pattern_governed:?}"
+    );
+    assert!(check(
+        json!({"patternProperties":{"^x":{}},"additionalProperties":false}),
+        json!({"properties":{"xa":{"description":"any"}},"patternProperties":{"^x":{}},"additionalProperties":false}),
+    )
+    .is_empty());
+}
+
+#[test]
 fn conflicting_inverse_declarations_are_refused() {
     let mut f = Fixture::new();
     let s = task_schema();
