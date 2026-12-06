@@ -6,7 +6,7 @@
 Immutable schema and protocol documents plus negotiation library and CLI over membus keys
 
 Rust library and `schema` CLI for bounded document storage and exact-identity
-negotiation. [Usage and boundaries](docs/IMPLEMENTATION.md) describes the built
+negotiation. Usage and boundaries describes the built
 interfaces and their source provenance. There is no resident registry process.
 
 `Bundle::load` verifies a release manifest and exact SHA-256 document bytes once.
@@ -30,7 +30,7 @@ contains no private KV framing or store implementation. The request library has
 a pinned source caller of the negotiator; carrier integration, dependency
 delivery and installed adoption have separate evidence requirements.
 
-See [usage and boundaries](docs/IMPLEMENTATION.md). Build with
+See usage and boundaries. Build with
 `cargo build --offline --locked`; run ordinary controls with
 `cargo test --offline --locked`. Dependencies must already be available locally.
 Native fixture qualification is explicit:
@@ -47,3 +47,5 @@ stop/restart reconciliation, retirement and negotiation with the server stopped.
 Run it under the existing finite process-ownership runner and resource queue.
 Temporary fixture state and raw output belong in ignored `var/` or the supplied
 qualification scratch directory. No installed endpoint or default is changed.
+
+Architecture, contracts, and module relationships for this repository are maintained natively in Membus (`repo-membus-schema-registry`).
