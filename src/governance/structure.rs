@@ -201,32 +201,80 @@ fn check_structural_edge<'a>(
     }
 }
 
-fn compute_sccs(records: &[RecordRelations], edges: &[Edge<'_>]) -> (usize, Vec<Vec<String>>) {
+/// A strongly connected component of two or more nodes, members sorted.
+struct Component {
+    members: Vec<String>,
+    /// Whether some structural edge has both endpoints in this component.
+    structural: bool,
+}
+
+/// Returns the node count and every component of two or more nodes, sorted.
+/// Each node is mapped to its component once, so one pass over the edges
+/// decides which components contain a structural edge.
+fn compute_sccs(
+    records: &[RecordRelations],
+    edges: &[Edge<'_>],
+    policy: &StructurePolicy,
+) -> (usize, Vec<Component>) {
     let mut names: BTreeSet<&str> = records.iter().map(|r| r.id.as_str()).collect();
     for e in edges {
         names.insert(e.target);
     }
     let names: Vec<&str> = names.into_iter().collect();
     let index: BTreeMap<&str, usize> = names.iter().enumerate().map(|(i, n)| (*n, i)).collect();
+    let endpoints: Vec<(usize, usize)> = edges
+        .iter()
+        .map(|e| (index[e.source], index[e.target]))
+        .collect();
     let mut adjacency = vec![Vec::new(); names.len()];
-    for e in edges {
-        adjacency[index[e.source]].push(index[e.target]);
+    for &(source, target) in &endpoints {
+        adjacency[source].push(target);
     }
     for a in &mut adjacency {
         a.sort_unstable();
         a.dedup();
     }
-    let mut sccs: Vec<Vec<String>> = strongly_connected(&adjacency)
+    let groups: Vec<Vec<usize>> = strongly_connected(&adjacency)
         .into_iter()
         .filter(|c| c.len() > 1)
-        .map(|c| {
-            let mut m: Vec<String> = c.into_iter().map(|i| names[i].to_string()).collect();
-            m.sort();
-            m
+        .collect();
+
+    const NO_COMPONENT: usize = usize::MAX;
+    let mut component_of = vec![NO_COMPONENT; names.len()];
+    for (c, group) in groups.iter().enumerate() {
+        for &node in group {
+            component_of[node] = c;
+        }
+    }
+    let mut structural = vec![false; groups.len()];
+    for (e, &(source, target)) in edges.iter().zip(&endpoints) {
+        let c = component_of[source];
+        if c != NO_COMPONENT
+            && c == component_of[target]
+            && !structural[c]
+            && policy.inverses.contains_key(e.relation)
+        {
+            structural[c] = true;
+        }
+    }
+
+    let mut components: Vec<Component> = groups
+        .into_iter()
+        .zip(structural)
+        .map(|(group, structural)| {
+            let mut members: Vec<String> =
+                group.into_iter().map(|i| names[i].to_string()).collect();
+            members.sort();
+            Component {
+                members,
+                structural,
+            }
         })
         .collect();
-    sccs.sort();
-    (names.len(), sccs)
+    // Components are disjoint, so their member lists are distinct and this
+    // order equals sorting the member lists alone.
+    components.sort_by(|a, b| a.members.cmp(&b.members));
+    (names.len(), components)
 }
 
 pub fn verify_structure(records: &[RecordRelations], policy: &StructurePolicy) -> StructureReport {
@@ -243,25 +291,19 @@ pub fn verify_structure(records: &[RecordRelations], policy: &StructurePolicy) -
     }
     let edges = collect_sorted_edges(records);
     let structural = check_edges(&edges, policy, &mut out);
-    let (nodes, sccs) = compute_sccs(records, &edges);
+    let (nodes, components) = compute_sccs(records, &edges, policy);
 
-    for component in &sccs {
+    let mut sccs = Vec::with_capacity(components.len());
+    for component in components {
         // Two-node components are reported above as reverse edges.
-        if component.len() < 3 {
-            continue;
-        }
-        let members: BTreeSet<&str> = component.iter().map(String::as_str).collect();
-        if edges.iter().any(|e| {
-            policy.inverses.contains_key(e.relation)
-                && members.contains(e.source)
-                && members.contains(e.target)
-        }) {
+        if component.structural && component.members.len() >= 3 {
             out.insert(violation(
                 "structural-cycle",
-                component.join(", "),
+                component.members.join(", "),
                 "a structural edge lies on a cycle; parts must form a directed acyclic graph",
             ));
         }
+        sccs.push(component.members);
     }
 
     let violations: Vec<Violation> = out.into_iter().collect();

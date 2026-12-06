@@ -21,6 +21,9 @@ pub const MAX_DOCUMENT: usize = 1024 * 1024;
 pub const MAX_STORED_DOCUMENT: usize = 2 * MAX_DOCUMENT + 65536;
 pub const MAX_CATALOGUE: usize = 64 * 1024;
 pub const MAX_VERSIONS: usize = 128;
+// A bundle manifest.json, read only by Bundle::load. MAX_VERSIONS entries at the
+// per-field metadata maxima need about 841 KiB, beyond the per-family catalogue bound.
+pub const MAX_MANIFEST: usize = MAX_DOCUMENT;
 pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug)]
@@ -241,7 +244,7 @@ impl Bundle {
     /// Read and verify release assets once; negotiation never reopens these files.
     pub fn load(root: &Path) -> Result<Self> {
         let root = root.canonicalize()?;
-        let bytes = read_bounded(&root.join("manifest.json"), MAX_CATALOGUE)?;
+        let bytes = read_bounded(&root.join("manifest.json"), MAX_MANIFEST)?;
         let manifest: Manifest = serde_json::from_slice(&bytes)?;
         if manifest.protocol != PROTOCOL || manifest.entries.len() > MAX_VERSIONS {
             return Err(Error::Invalid("bundle manifest"));

@@ -156,6 +156,89 @@ fn bundle_verifies_once_and_tampered_release_refuses_reload() {
     fs::rename(root.join("document"), root.join("removed-document")).unwrap();
     negotiate(&loaded, &[offer(&a)], &[offer(&a)], &[requirement()]).unwrap();
 }
+fn bundle_root(tag: &str) -> std::path::PathBuf {
+    use std::{
+        path::PathBuf,
+        time::{SystemTime, UNIX_EPOCH},
+    };
+    let scratch = std::env::var_os("EVAL_LAUNCHER_SCRATCH")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("var"));
+    let root = scratch.join("bundle-tests").join(format!(
+        "{tag}-{}",
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&root).unwrap();
+    root
+}
+/// Writes `n` flat assets and a pretty-printed manifest whose entries sit at the
+/// per-field metadata maxima; returns the manifest length in bytes.
+fn write_maximal_bundle(root: &std::path::Path, n: usize) -> usize {
+    let pad = |prefix: String, len: usize| format!("{prefix:x<len$}");
+    let entries = (0..n)
+        .map(|i| {
+            let bytes = format!("entry {i}\n").into_bytes();
+            let file = pad(format!("asset-{i:03}-"), 64);
+            std::fs::write(root.join(&file), &bytes).unwrap();
+            BundleEntry {
+                identity: Identity {
+                    family: pad(format!("family.{i:03}."), 400),
+                    wire_id: pad(format!("wire.{i:03}/"), 400),
+                    version: Version { major: 1, minor: 0 },
+                    sha256: digest(&bytes),
+                },
+                file,
+                content_kind: pad("kind.".into(), 400),
+                source_ref: pad("source.".into(), 4096),
+                publisher_claim: pad("claim.".into(), 1024),
+            }
+        })
+        .collect();
+    let manifest = serde_json::to_vec_pretty(&Manifest {
+        protocol: PROTOCOL.into(),
+        entries,
+    })
+    .unwrap();
+    std::fs::write(root.join("manifest.json"), &manifest).unwrap();
+    manifest.len()
+}
+#[test]
+fn bundle_manifest_bound_admits_documented_entry_count() {
+    let root = bundle_root("manifest-maximal");
+    let len = write_maximal_bundle(&root, MAX_VERSIONS);
+    // The per-family catalogue bound would refuse this manifest before parsing it.
+    assert!(len > MAX_CATALOGUE);
+    assert!(len <= MAX_MANIFEST && MAX_MANIFEST <= MAX_DOCUMENT);
+    let b = Bundle::load(&root).unwrap();
+    assert_eq!(b.identities().count(), MAX_VERSIONS);
+    for i in b.identities() {
+        assert_eq!(digest(&b.resolve(i).unwrap().bytes), i.sha256);
+    }
+    std::fs::remove_dir_all(&root).unwrap();
+}
+#[test]
+fn bundle_manifest_refuses_extra_entry_and_oversized_bytes() {
+    let root = bundle_root("manifest-extra-entry");
+    assert!(write_maximal_bundle(&root, MAX_VERSIONS + 1) <= MAX_MANIFEST);
+    let refusal = Bundle::load(&root).err().map(|e| e.code());
+    assert_eq!(refusal, Some("invalid"));
+    std::fs::remove_dir_all(&root).unwrap();
+
+    // A valid manifest padded to exactly the bound loads; one more byte refuses unparsed.
+    let root = bundle_root("manifest-padded");
+    write_maximal_bundle(&root, 1);
+    let mut manifest = std::fs::read(root.join("manifest.json")).unwrap();
+    manifest.resize(MAX_MANIFEST, b' ');
+    std::fs::write(root.join("manifest.json"), &manifest).unwrap();
+    assert_eq!(Bundle::load(&root).unwrap().identities().count(), 1);
+    manifest.push(b' ');
+    std::fs::write(root.join("manifest.json"), &manifest).unwrap();
+    assert!(matches!(Bundle::load(&root), Err(Error::DocumentTooLarge)));
+    std::fs::remove_dir_all(&root).unwrap();
+}
 #[test]
 fn highest_exact_context_and_capability_intersection() {
     let a = doc(0, b"a");

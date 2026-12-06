@@ -553,11 +553,55 @@ fn verify_binding(
     }
 }
 
+fn json_type(v: &Value) -> &'static str {
+    match v {
+        Value::Null => "null",
+        Value::Bool(_) => "a boolean",
+        Value::Number(_) => "a number",
+        Value::String(_) => "a string",
+        Value::Array(_) => "an array",
+        Value::Object(_) => "an object",
+    }
+}
+
+/// `schema_bindings` must be absent or an object of digest strings.
+/// `SystemEdition::bindings` skips anything else, so it is reported here rather
+/// than silently treated as unbound.
+fn malformed_bindings(s: &SystemEdition) -> Vec<Violation> {
+    match s.document.get("schema_bindings") {
+        None => Vec::new(),
+        Some(Value::Object(o)) => o
+            .iter()
+            .filter(|(_, v)| !v.is_string())
+            .map(|(kind, v)| {
+                violation(
+                    "binding-malformed",
+                    kind.as_str(),
+                    format!("a binding must be a digest string, not {}", json_type(v)),
+                )
+            })
+            .collect(),
+        Some(v) => vec![violation(
+            "binding-malformed",
+            "schema_bindings",
+            format!(
+                "schema_bindings must be an object of digest strings, not {}",
+                json_type(v)
+            ),
+        )],
+    }
+}
+
 fn check_bindings(
     current: &SystemEdition,
     proposed: &SystemEdition,
     out: &mut BTreeSet<Violation>,
 ) -> (Vec<String>, Vec<String>) {
+    for mut v in malformed_bindings(current) {
+        v.detail = format!("current edition: {}", v.detail);
+        out.insert(v);
+    }
+    out.extend(malformed_bindings(proposed));
     let schemas_before = collect_schemas(current, out, "current");
     let schemas_after = collect_schemas(proposed, out, "proposed");
     let (bind_before, bind_after) = (current.bindings(), proposed.bindings());

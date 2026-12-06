@@ -54,13 +54,13 @@ fn check_properties(
 
     for (name, sa) in pa {
         match pb.get(name) {
-            Some(sb) => schema_accepts_superset(sa, sb, &format!("{here}.{name}"), out),
+            Some(sb) => compare(sa, sb, &format!("{here}.{name}"), out),
             None => match new_additional {
                 Some(Value::Bool(false)) => out.push(format!(
                     "{here}: removes property '{name}' while additionalProperties is false"
                 )),
                 Some(sb) if !is_permissive_schema(sb) => {
-                    schema_accepts_superset(sa, sb, &format!("{here}.{name}"), out)
+                    compare(sa, sb, &format!("{here}.{name}"), out)
                 }
                 _ => {}
             },
@@ -86,7 +86,7 @@ fn check_properties(
         match old_additional {
             Some(Value::Bool(false)) => {}
             Some(sa) if !is_permissive_schema(sa) => {
-                schema_accepts_superset(sa, sb, &format!("{here}.{name}"), out)
+                compare(sa, sb, &format!("{here}.{name}"), out)
             }
             _ if is_permissive_schema(sb) => {}
             _ => out.push(format!(
@@ -106,7 +106,7 @@ fn check_additional_properties(
         None | Some(Value::Bool(true)) => {}
         Some(Value::Bool(false)) => out.push(format!("{here}: closes additional properties")),
         Some(sb) => match a {
-            Some(sa) if sa.is_object() => schema_accepts_superset(sa, sb, here, out),
+            Some(sa) if sa.is_object() => compare(sa, sb, here, out),
             Some(Value::Bool(false)) => {}
             _ if is_permissive_schema(sb) => {}
             _ => out.push(format!("{here}: constrains additional properties")),
@@ -188,7 +188,7 @@ fn check_keyword(
         }
         "items" => match (a, b) {
             (_, None) => {}
-            (Some(sa), Some(sb)) => schema_accepts_superset(sa, sb, here, out),
+            (Some(sa), Some(sb)) => compare(sa, sb, here, out),
             (None, Some(_)) => out.push(format!("{here}: constrains array items")),
         },
         "anyOf" | "oneOf" => match (a.and_then(Value::as_array), b.and_then(Value::as_array)) {
@@ -215,9 +215,97 @@ fn check_keyword(
     }
 }
 
+/// Keywords that give a schema location its identity or dialect. A reference
+/// elsewhere in the document may resolve through them, so dropping one can
+/// leave an unchanged `$ref` dangling or redirect it.
+const IDENTITY_KEYWORDS: &[&str] = &[
+    "$id",
+    "$anchor",
+    "$dynamicAnchor",
+    "$recursiveAnchor",
+    "$schema",
+    "$vocabulary",
+];
+/// Keywords whose value is a single subschema.
+const SCHEMA_KEYWORDS: &[&str] = &[
+    "additionalItems",
+    "additionalProperties",
+    "contains",
+    "contentSchema",
+    "else",
+    "if",
+    "items",
+    "not",
+    "propertyNames",
+    "then",
+    "unevaluatedItems",
+    "unevaluatedProperties",
+];
+/// Keywords whose value is an array of subschemas.
+const SCHEMA_ARRAY_KEYWORDS: &[&str] = &["allOf", "anyOf", "items", "oneOf", "prefixItems"];
+/// Keywords whose value maps names to subschemas.
+const SCHEMA_MAP_KEYWORDS: &[&str] = &[
+    "$defs",
+    "definitions",
+    "dependencies",
+    "dependentSchemas",
+    "patternProperties",
+    "properties",
+];
+
+/// Report every identity keyword `old` declares at a schema location where
+/// `new` (the same location, if it still exists) no longer declares it. Only
+/// subschema-bearing keywords are followed, so instance data such as `enum`,
+/// `const` or `default` values and property names are never read as schemas.
+fn report_identity_drops(old: &Value, new: Option<&Value>, at: &str, out: &mut Vec<String>) {
+    if new == Some(old) {
+        return;
+    }
+    let Some(o) = old.as_object() else {
+        return;
+    };
+    let n = new.and_then(Value::as_object);
+    for kw in IDENTITY_KEYWORDS {
+        if o.contains_key(*kw) && !n.is_some_and(|n| n.contains_key(*kw)) {
+            out.push(format!(
+                "{at}.{kw}: drops {kw}, which references or the dialect may depend on, and cannot be proven compatible"
+            ));
+        }
+    }
+    for (k, sub) in o {
+        let theirs = n.and_then(|n| n.get(k));
+        let k = k.as_str();
+        match sub {
+            Value::Object(_) if SCHEMA_KEYWORDS.contains(&k) => {
+                report_identity_drops(sub, theirs, &format!("{at}.{k}"), out);
+            }
+            Value::Array(items) if SCHEMA_ARRAY_KEYWORDS.contains(&k) => {
+                for (i, s) in items.iter().enumerate() {
+                    let at = format!("{at}.{k}[{i}]");
+                    report_identity_drops(s, theirs.and_then(|t| t.get(i)), &at, out);
+                }
+            }
+            Value::Object(m) if SCHEMA_MAP_KEYWORDS.contains(&k) => {
+                for (name, s) in m {
+                    let at = format!("{at}.{k}.{name}");
+                    report_identity_drops(s, theirs.and_then(|t| t.get(name)), &at, out);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 /// Conservative check that every instance `old` accepts is accepted by `new`.
-/// Anything this cannot prove is reported.
+/// Anything this cannot prove is reported, including a dropped identity
+/// keyword (`$id`, `$anchor`, `$dynamicAnchor`, `$recursiveAnchor`, `$schema`,
+/// `$vocabulary`) at any schema location.
 pub fn schema_accepts_superset(old: &Value, new: &Value, at: &str, out: &mut Vec<String>) {
+    compare(old, new, at, out);
+    report_identity_drops(old, Some(new), at, out);
+}
+
+fn compare(old: &Value, new: &Value, at: &str, out: &mut Vec<String>) {
     if old == new {
         return;
     }

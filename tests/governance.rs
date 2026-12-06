@@ -447,6 +447,78 @@ fn bindings_must_resolve_and_stay_compatible() {
 }
 
 #[test]
+fn malformed_bindings_are_refused_in_either_edition() {
+    let mut f = Fixture::new();
+    let s = task_schema();
+    let a = f.domain("a.json", domain("work", json!("1"), &[], s.clone()));
+    let pins = std::slice::from_ref(&a);
+    let empty = f.system(pins, json!({}), json!({}));
+
+    for (bad, subject) in [
+        (json!({"kind-a": 42}), "kind-a"),
+        (json!({"kind-a": {"sha256": "x"}}), "kind-a"),
+        (json!({"kind-a": null}), "kind-a"),
+        (json!("not-an-object"), "schema_bindings"),
+        (json!(["kind-a"]), "schema_bindings"),
+        (json!(7), "schema_bindings"),
+        (json!(true), "schema_bindings"),
+        (json!(null), "schema_bindings"),
+    ] {
+        let malformed = f.system(pins, bad.clone(), json!({}));
+        assert!(malformed.bindings().is_empty(), "{bad}");
+
+        let r = check_edition_migration(&empty, &malformed, &none());
+        assert!(!r.ok, "proposed {bad}");
+        assert_eq!(vcodes(&r), ["binding-malformed"], "proposed {bad}");
+        assert_eq!(r.violations[0].subject, subject, "proposed {bad}");
+        assert!(
+            !r.violations[0].detail.starts_with("current edition: "),
+            "proposed {bad}: {:?}",
+            r.violations
+        );
+
+        let r = check_edition_migration(&malformed, &empty, &none());
+        assert!(!r.ok, "current {bad}");
+        assert_eq!(vcodes(&r), ["binding-malformed"], "current {bad}");
+        assert_eq!(r.violations[0].subject, subject, "current {bad}");
+        assert!(
+            r.violations[0].detail.starts_with("current edition: "),
+            "current {bad}: {:?}",
+            r.violations
+        );
+    }
+
+    // A well-formed binding beside a malformed one keeps its value and checks.
+    let mut mixed = bind(&s);
+    mixed["kind-a"] = json!(42);
+    let proposed = f.system(pins, mixed, json!({}));
+    assert_eq!(
+        proposed.bindings(),
+        BTreeMap::from([("cw-task".to_string(), schema_binding_digest(&s).unwrap())])
+    );
+    let current = f.system(pins, bind(&s), json!({}));
+    let r = check_edition_migration(&current, &proposed, &none());
+    assert_eq!(vcodes(&r), ["binding-malformed"]);
+    assert_eq!(r.violations[0].subject, "kind-a");
+
+    // Replacing a valid digest with a non-string also loses the binding.
+    let r = check_edition_migration(
+        &current,
+        &f.system(pins, json!({"cw-task": 42}), json!({})),
+        &none(),
+    );
+    assert_eq!(vcodes(&r), ["binding-malformed", "binding-removed"]);
+
+    // An absent schema_bindings stays valid in both positions.
+    let mut absent = f.system(pins, json!({}), json!({}));
+    absent.document.remove("schema_bindings");
+    let r = check_edition_migration(&absent, &absent, &none());
+    assert!(r.ok, "{:#?}", r.violations);
+    let r = check_edition_migration(&absent, &empty, &none());
+    assert!(r.ok, "{:#?}", r.violations);
+}
+
+#[test]
 fn schema_superset_rules() {
     let check = |old: Value, new: Value| {
         let mut out = Vec::new();
@@ -498,6 +570,150 @@ fn schema_superset_rules() {
         1
     );
     assert_eq!(check(json!({"maximum":5}), json!({"maximum":4})).len(), 1);
+}
+
+#[test]
+fn schema_superset_reports_dropped_identity_keywords() {
+    let check = |old: Value, new: Value| {
+        let mut out = Vec::new();
+        schema_accepts_superset(&old, &new, "$", &mut out);
+        out
+    };
+    let reports = |old: Value, new: Value, at: &str| {
+        let p = check(old, new);
+        assert_eq!(p.len(), 1, "{p:?}");
+        assert!(p[0].starts_with(&format!("{at}:")), "{p:?}");
+        let keyword = at.rsplit('.').next().unwrap();
+        assert!(p[0].contains(&format!("drops {keyword}")), "{p:?}");
+    };
+
+    // A dropped $anchor leaves the unchanged reference to it dangling.
+    reports(
+        json!({"type":"object","properties":{"a":{"$anchor":"A","type":"string"},"b":{"$ref":"#A"}}}),
+        json!({"type":"object","properties":{"a":{"type":"string"},"b":{"$ref":"#A"}}}),
+        "$.properties.a.$anchor",
+    );
+    reports(
+        json!({"$defs":{},"properties":{"a":{"$dynamicAnchor":"n","type":"string"},"b":{"$dynamicRef":"#n"}}}),
+        json!({"$defs":{},"properties":{"a":{"type":"string"},"b":{"$dynamicRef":"#n"}}}),
+        "$.properties.a.$dynamicAnchor",
+    );
+    // A dropped nested $id changes the base a relative reference resolves against.
+    reports(
+        json!({"properties":{"a":{"$id":"https://e.example/a/","properties":{"x":{"$ref":"item"}}}}}),
+        json!({"properties":{"a":{"properties":{"x":{"$ref":"item"}}}}}),
+        "$.properties.a.$id",
+    );
+    // A dropped draft-07 $schema changes how array-form items is read.
+    reports(
+        json!({"$schema":"http://json-schema.org/draft-07/schema#","type":"array","items":[{"type":"string"}]}),
+        json!({"type":"array","items":[{"type":"string"}]}),
+        "$.$schema",
+    );
+    reports(
+        json!({"$recursiveAnchor":true,"type":"object"}),
+        json!({"type":"object"}),
+        "$.$recursiveAnchor",
+    );
+    reports(
+        json!({"$vocabulary":{"https://json-schema.org/draft/2020-12/vocab/core":true}}),
+        json!({}),
+        "$.$vocabulary",
+    );
+
+    // Locations the superset comparison does not descend into are still read.
+    let in_all_of = check(
+        json!({"allOf":[{"$anchor":"A","type":"string"}]}),
+        json!({"allOf":[{"type":"string"}]}),
+    );
+    assert!(
+        in_all_of
+            .iter()
+            .any(|p| p.starts_with("$.allOf[0].$anchor:") && p.contains("drops $anchor")),
+        "{in_all_of:?}"
+    );
+    let in_array_items = check(
+        json!({"items":[{"$id":"https://e.example/i","type":"string"}]}),
+        json!({"items":[{"type":"string"}]}),
+    );
+    assert!(
+        in_array_items
+            .iter()
+            .any(|p| p.starts_with("$.items[0].$id:")),
+        "{in_array_items:?}"
+    );
+    // Removing the whole property under open additionalProperties drops its anchor too.
+    reports(
+        json!({"properties":{"a":{"$anchor":"A"},"b":{"$ref":"#A"}}}),
+        json!({"properties":{"b":{"$ref":"#A"}}}),
+        "$.properties.a.$anchor",
+    );
+    // A boolean schema at the location keeps no identity either.
+    reports(
+        json!({"properties":{"a":{"$anchor":"A"}}}),
+        json!({"properties":{"a":true}}),
+        "$.properties.a.$anchor",
+    );
+
+    // Dropping a reference only loosens and stays silent.
+    assert!(check(
+        json!({"properties":{"a":{"$ref":"#/$defs/s"}},"$defs":{"s":{"type":"string"}}}),
+        json!({"properties":{"a":{}},"$defs":{"s":{"type":"string"}}}),
+    )
+    .is_empty());
+    assert!(check(
+        json!({"properties":{"a":{"$dynamicRef":"#n"}}}),
+        json!({"properties":{"a":{}}}),
+    )
+    .is_empty());
+    // Equal schemas, a kept identity keyword, a property named like a keyword
+    // and instance data that looks like a schema are not identity drops.
+    let anchored = json!({"$id":"https://e.example/s","$anchor":"A","type":"string"});
+    assert!(check(anchored.clone(), anchored).is_empty());
+    assert!(check(
+        json!({"$id":"https://e.example/s","type":"string"}),
+        json!({"$id":"https://e.example/s","type":["string","null"]}),
+    )
+    .is_empty());
+    assert!(check(
+        json!({"type":"object","properties":{"$id":{"type":"string"}}}),
+        json!({"type":"object"}),
+    )
+    .is_empty());
+    assert!(check(
+        json!({"type":"object","default":{"$id":"x"}}),
+        json!({"type":"object"}),
+    )
+    .is_empty());
+    // A changed (not dropped) identity keyword is reported once, as before.
+    assert_eq!(
+        check(json!({"$anchor":"A"}), json!({"$anchor":"B"})),
+        ["$.$anchor: changed and cannot be proven compatible"]
+    );
+}
+
+#[test]
+fn rebinding_to_a_schema_that_drops_an_anchor_is_refused() {
+    let mut f = Fixture::new();
+    let mut old = task_schema();
+    old["properties"]["title"]["$anchor"] = json!("title");
+    let mut new = task_schema();
+    new["properties"]["title"]["minLength"] = json!(0);
+    let a = f.domain("a.json", domain("work", json!("1"), &[], old.clone()));
+    let b = f.domain("b.json", domain("work", json!("2"), &[], new.clone()));
+    let r = check_edition_migration(
+        &f.system(&[a], bind(&old), json!({})),
+        &f.system(&[b], bind(&new), json!({})),
+        &none(),
+    );
+    assert_eq!(vcodes(&r), ["schema-incompatible"], "{:#?}", r.violations);
+    assert!(
+        r.violations[0]
+            .detail
+            .starts_with("$.properties.title.$anchor: drops $anchor"),
+        "{:#?}",
+        r.violations
+    );
 }
 
 #[test]

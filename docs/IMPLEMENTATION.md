@@ -67,7 +67,9 @@ containment and bounded reads, then retains verified bytes in RAM. Name and wire
 ID bounds are 400 UTF-8 bytes; keys are bounded at 1,024 bytes. Document payloads
 are at most 1 MiB; catalogues at most 64 KiB and 128 versions per family. This
 implementation additionally bounds bundles, offers and requirements to 128
-entries. It uses cleared, lockfile-pinned serde/serde_json and SHA-256 crates
+entries. A bundle's `manifest.json` is read through its own 1 MiB bound
+(`MAX_MANIFEST`), not the catalogue bound, so 128 entries at the metadata maxima
+load. It uses cleared, lockfile-pinned serde/serde_json and SHA-256 crates
 rather than a private JSON or cryptography implementation.
 
 `Identity` contains `family`, exact `wire_id`, `version: {major, minor}` (unsigned
