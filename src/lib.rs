@@ -1,6 +1,8 @@
 //! Immutable definitions and exact-identity negotiation. See docs/IMPLEMENTATION.md.
 pub mod governance;
+#[cfg(feature = "store")]
 pub mod registry;
+#[cfg(feature = "store")]
 pub mod sdk;
 
 use serde::{Deserialize, Serialize};
@@ -48,6 +50,7 @@ pub enum Error {
         peer: Vec<Identity>,
     },
     Deadline,
+    #[cfg(feature = "store")]
     Store(membus::client::Error),
     Io(std::io::Error),
     Json(serde_json::Error),
@@ -75,8 +78,11 @@ impl Error {
             Self::CatalogueConflict { .. } => "catalogue_conflict",
             Self::Deadline => "deadline",
             Self::Retired => "retired",
+            #[cfg(feature = "store")]
             Self::Store(membus::client::Error::Uncertain { .. }) => "uncertain",
+            #[cfg(feature = "store")]
             Self::Store(membus::client::Error::Transport(_)) => "registry_unavailable",
+            #[cfg(feature = "store")]
             Self::Store(_) => "store_refusal",
             Self::Io(_) => "io_error",
             Self::Json(_) | Self::Invalid(_) => "invalid",
@@ -365,6 +371,7 @@ pub fn negotiate(
 ) -> Result<Negotiated> {
     negotiate_inner(Some(bundle), local, peer, requirements)
 }
+#[cfg(feature = "store")]
 pub(crate) fn validate_negotiation_inputs(
     local: &[Offer],
     peer: &[Offer],
