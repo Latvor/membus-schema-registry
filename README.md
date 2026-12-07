@@ -1,13 +1,15 @@
 # membus-schema-registry
 
 > [!IMPORTANT]
-> **Archived:** Standalone `membus-schema-registry` is archived. Offline schema negotiation is self-contained in consumers, and online collection cataloging is handled by `membus` v2 `CollectionCatalog` (`CF_META`). The `bundles/` schema assets are preserved in place for historical and consumer reference.
+> **Status:** The standalone `store` feature (`Registry`, `sdk`, `schema` CLI) is archived; online collection cataloging is handled by `membus` v2 `CollectionCatalog` (`CF_META`). The offline schema-negotiation library (`default-features = false`, exposing `Bundle`, `negotiate`, `SelectedContext`, and `governance`) remains an active pinned library dependency of `membus-request` (and transitively of `membus-request` consumers such as `machine-tools/rust/ccmsg` and `model-router`). The `bundles/` schema assets are preserved in place for consumer reference.
 
-Immutable schema and protocol documents plus negotiation library and CLI over membus keys
+Immutable schema and protocol documents plus offline negotiation library (with archived `store`-gated CLI/registry) over membus keys
 
-Rust library and `schema` CLI for bounded document storage and exact-identity
-negotiation. Usage and boundaries describes the built
-interfaces and their source provenance. There is no resident registry process.
+Rust library (`schema_registry`) for exact-identity offline schema negotiation
+(no store dependency under `--no-default-features`) plus an archived
+`store`-gated `schema` CLI and registry layer. Built interfaces and source
+provenance are maintained in `src/`, `docs/CONTRACT-PINS.json`, and native
+Membus (`repo-membus-schema-registry`). There is no resident registry process.
 
 `Bundle::load` verifies a release manifest and exact SHA-256 document bytes once.
 `negotiate` selects the highest common exact family/wire-ID/version/digest within
@@ -30,10 +32,12 @@ contains no private KV framing or store implementation. The request library has
 a pinned source caller of the negotiator; carrier integration, dependency
 delivery and installed adoption have separate evidence requirements.
 
-See usage and boundaries. Build with
-`cargo build --offline --locked`; run ordinary controls with
-`cargo test --offline --locked`. Dependencies must already be available locally.
-Native fixture qualification is explicit:
+Build the offline library used by `membus-request` with
+`cargo build --offline --locked --no-default-features` (or with default `store`
+feature via `cargo build --offline --locked`); run ordinary controls with
+`cargo test --offline --locked` and
+`cargo test --offline --locked --no-default-features`. Dependencies must
+already be available locally. Native fixture qualification is explicit:
 
 ```powershell
 $env:SCHEMA_TEST_MEMBUS = '<frozen shared-SDK resident executable>'
