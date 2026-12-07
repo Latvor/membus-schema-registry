@@ -1183,3 +1183,84 @@ fn retire_checks_deadline_before_cas() {
     assert!(matches!(err, Error::Deadline));
     assert_eq!(slow.store.inner.writes, writes_before);
 }
+#[test]
+fn publish_and_retire_are_idempotent_across_committed_catalogue_cas_with_stale_expected() {
+    let a = doc(0, b"a");
+    let other = doc(1, b"other");
+    let mut r = Registry {
+        store: Memory::default(),
+    };
+    let p = r.publish(&a, 0, "pub-1", &policy(), d()).unwrap();
+    let writes_after_pub = r.store.writes;
+
+    // Lost-reply retry with pre-commit expected_catalogue_revision=0 returns identical Publication without extra writes.
+    let retry_pub = r.publish(&a, 0, "pub-1", &policy(), d()).unwrap();
+    assert_eq!(retry_pub.protocol, p.protocol);
+    assert_eq!(retry_pub.identity, p.identity);
+    assert_eq!(retry_pub.catalogue_revision, p.catalogue_revision);
+    assert_eq!(retry_pub.generation, p.generation);
+    assert_eq!(retry_pub.retired, p.retired);
+    assert_eq!(r.store.writes, writes_after_pub);
+
+    // Different document with stale expected revision still fails closed with CatalogueConflict.
+    assert!(matches!(
+        r.publish(&other, 0, "pub-other", &policy(), d()),
+        Err(Error::CatalogueConflict { expected: 0, actual }) if actual == p.catalogue_revision
+    ));
+    // Conflicting bytes for the same version with stale expected revision fails closed with ImmutableConflict.
+    assert!(matches!(
+        r.publish(&doc(0, b"mutated"), 0, "pub-conflict", &policy(), d()),
+        Err(Error::ImmutableConflict)
+    ));
+
+    // Retire once, then replay with pre-commit expected revision -> idempotent Ok(head) without extra writes.
+    let retired = r
+        .retire(
+            &a.identity,
+            p.catalogue_revision,
+            "superseded",
+            "retire-1",
+            &policy(),
+            d(),
+        )
+        .unwrap();
+    let writes_after_retire = r.store.writes;
+    let retry_retire = r
+        .retire(
+            &a.identity,
+            p.catalogue_revision,
+            "superseded",
+            "retire-1",
+            &policy(),
+            d(),
+        )
+        .unwrap();
+    assert_eq!(retry_retire.revision, retired.revision);
+    assert_eq!(
+        retry_retire.catalogue.catalogue_revision,
+        retired.catalogue.catalogue_revision
+    );
+    assert_eq!(
+        retry_retire.catalogue.versions.len(),
+        retired.catalogue.versions.len()
+    );
+    assert!(retry_retire.catalogue.versions[0].retired);
+    assert_eq!(
+        retry_retire.catalogue.versions[0].reason.as_deref(),
+        Some("superseded")
+    );
+    assert_eq!(r.store.writes, writes_after_retire);
+
+    // Retrying with a different reason at stale revision still fails closed.
+    assert!(matches!(
+        r.retire(
+            &a.identity,
+            p.catalogue_revision,
+            "different-reason",
+            "retire-2",
+            &policy(),
+            d(),
+        ),
+        Err(Error::CatalogueConflict { .. })
+    ));
+}

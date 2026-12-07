@@ -1,4 +1,4 @@
-//! Immutable definitions and exact-identity negotiation. See docs/IMPLEMENTATION.md.
+//! Immutable definitions and exact-identity negotiation. See README.md and Membus `repo-membus-schema-registry`.
 pub mod governance;
 #[cfg(feature = "store")]
 pub mod registry;

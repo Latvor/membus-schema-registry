@@ -6,33 +6,33 @@
   "contracts": [
     {
       "role": "Built identity types, bundle loader, local selection, result envelope and scoped absences",
-      "bytes": 17422,
-      "source_ref": "000bcbc02cfa70f6c094374819c808510525512f:src/lib.rs",
-      "sha256": "fe6708a32b42a392ced83b274f43ad86cd32e47b646d98f3151e206c4f3e35d7"
+      "bytes": 17398,
+      "source_ref": "src/lib.rs",
+      "sha256": "9d26bd7cb7fcd2a21fce87b140b50507d3063ef3a93a47ac297da17541279aba"
     },
     {
       "role": "Built storage keys, publication, exact resolution, catalogue CAS, retirement and live selection",
-      "bytes": 19367,
-      "source_ref": "000bcbc02cfa70f6c094374819c808510525512f:src/registry.rs",
-      "sha256": "8696550abed3f83c1738ddadbafa1f1c46293de096420b3e18b4dd2cd94a151d"
+      "bytes": 20507,
+      "source_ref": "src/registry.rs",
+      "sha256": "67395daab4745670d2062d0573e4b0d242d0c80e223df491a22c7361765d7801"
     },
     {
       "role": "Built adapter over the shared membus client, including retained uncertain Attempt",
-      "bytes": 5122,
-      "source_ref": "000bcbc02cfa70f6c094374819c808510525512f:src/sdk.rs",
-      "sha256": "4f7dac0a7f66dfa4ad538d5a3a26bc26706437d8dfae26a2d0563243eb9be25d"
+      "bytes": 5121,
+      "source_ref": "src/sdk.rs",
+      "sha256": "0ad792eef0fbc1fe76a716702fa90b6704e298d4b38242debae700c0d8139473"
     },
     {
       "role": "Built explicit CLI options and result/error projections",
-      "bytes": 10481,
-      "source_ref": "000bcbc02cfa70f6c094374819c808510525512f:src/main.rs",
-      "sha256": "df359442043ea9f7a17f0414cbcb614cb6211e25d0540368d229cedfd44357db"
+      "bytes": 12240,
+      "source_ref": "src/main.rs",
+      "sha256": "27ef04a675e4ce5fc2d870af19e36370d0c24bb1f390850a2d19377fc52f5937"
     },
     {
       "role": "Declared shared SDK revision and exact direct dependency versions",
-      "bytes": 392,
+      "bytes": 710,
       "source_ref": "Cargo.toml",
-      "sha256": "270f7024a7f35ab0d5533ec2b733d64fcb96ce4c99a189f533f40f7a90dea9e3"
+      "sha256": "a8bb59803180aaa11c7747244b90260ee38bf0d3e3c9014aa67bcf6e88358081"
     },
     {
       "role": "Resolved dependency identities and registry checksums",
@@ -42,15 +42,15 @@
     },
     {
       "role": "Current release-definition manifest indexing all bundled exact identities",
-      "bytes": 9828,
-      "source_ref": "000bcbc02cfa70f6c094374819c808510525512f:bundles/manifest.json",
-      "sha256": "f5d0bf618e6b219c5e268e01096ad588c81036ae699064606b07eb37df11b50f"
+      "bytes": 23550,
+      "source_ref": "bundles/manifest.json",
+      "sha256": "32ffb89ec28005be80fe67c905ff9601f4319bb5b32e9a3079a92d420e8b95d9"
     },
     {
       "role": "Checkout preservation of exact bundled definition bytes",
-      "bytes": 94,
-      "source_ref": "000bcbc02cfa70f6c094374819c808510525512f:.gitattributes",
-      "sha256": "fd198016a17210fcc3700b32ba13a4a7e1dd8bc41e2c53275228d3aec13e90ae"
+      "bytes": 92,
+      "source_ref": ".gitattributes",
+      "sha256": "64df9318da35478f56f1ce9d0d158c402ac1c6fe8025bf4c4aef1579a71e569e"
     }
   ]
 }

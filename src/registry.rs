@@ -236,6 +236,33 @@ impl<S: Store> Registry<S> {
         budget(d)?;
         let initial = self.catalogue(&doc.identity.family, d)?;
         if initial.revision != expected_catalogue_revision {
+            if let Some(entry) = initial
+                .catalogue
+                .versions
+                .iter()
+                .find(|e| e.identity.version == doc.identity.version)
+            {
+                if entry.identity != doc.identity {
+                    return Err(Error::ImmutableConflict);
+                }
+                if let Some(v) = self.store.get(&leaf, d)? {
+                    if v.bytes.len() > MAX_STORED_DOCUMENT {
+                        return Err(Error::DocumentTooLarge);
+                    }
+                    let existing: Document = serde_json::from_slice(&v.bytes)?;
+                    existing.validate()?;
+                    if existing.identity != doc.identity || existing.bytes != doc.bytes {
+                        return Err(Error::ImmutableConflict);
+                    }
+                    return Ok(Publication {
+                        protocol: PROTOCOL.into(),
+                        identity: doc.identity.clone(),
+                        catalogue_revision: initial.revision,
+                        generation: initial.catalogue.catalogue_revision,
+                        retired: entry.retired,
+                    });
+                }
+            }
             return Err(Error::CatalogueConflict {
                 expected: expected_catalogue_revision,
                 actual: initial.revision,
@@ -360,6 +387,19 @@ impl<S: Store> Registry<S> {
         let retire_op = operation(op, "retire")?;
         let mut head = self.catalogue(&identity.family, d)?;
         if head.revision != expected {
+            if let Some(entry) = head
+                .catalogue
+                .versions
+                .iter()
+                .find(|e| e.identity.version == identity.version)
+            {
+                if &entry.identity == identity
+                    && entry.retired
+                    && entry.reason.as_deref() == Some(reason)
+                {
+                    return Ok(head);
+                }
+            }
             return Err(Error::CatalogueConflict {
                 expected,
                 actual: head.revision,
