@@ -203,6 +203,15 @@ impl Document {
         Ok(())
     }
 }
+#[derive(Debug, Serialize)]
+pub struct Resolution {
+    pub protocol: String,
+    pub document: Document,
+    pub source: String,
+    pub catalogue_revision: Option<u64>,
+    pub retirement_status: String,
+    pub freshness: String,
+}
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BundleEntry {

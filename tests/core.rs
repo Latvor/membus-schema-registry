@@ -1264,3 +1264,268 @@ fn publish_and_retire_are_idempotent_across_committed_catalogue_cas_with_stale_e
         Err(Error::CatalogueConflict { .. })
     ));
 }
+
+#[test]
+fn negotiate_live_reports_catalogue_digest_divergence_and_preserves_original_scope() {
+    let live = doc(1, b"live-canonical");
+    let divergent = doc(1, b"peer-divergent");
+    let unpub = doc(2, b"unpublished");
+    let bundle = Bundle::from_documents([divergent.clone(), unpub.clone()]).unwrap();
+    let mut r = Registry {
+        store: Memory::default(),
+    };
+    let p = r.publish(&live, 0, "pub-live", &policy(), d()).unwrap();
+
+    // Both peers offer v1.1 with digest X while the live catalogue holds v1.1 with digest Y.
+    let err = r
+        .negotiate_live(
+            &bundle,
+            &[offer(&divergent)],
+            &[offer(&divergent)],
+            &[requirement()],
+            d(),
+        )
+        .unwrap_err();
+    assert!(matches!(err, Error::DigestMismatch));
+    assert_eq!(err.code(), "digest_mismatch");
+
+    // Divergent wire_id against the live catalogue also reports DigestMismatch.
+    let mut bad_wire = live.clone();
+    bad_wire.identity.wire_id = "other.wire/1".into();
+    let wire_bundle = Bundle::from_documents([bad_wire.clone()]).unwrap();
+    let err = r
+        .negotiate_live(
+            &wire_bundle,
+            &[offer(&bad_wire)],
+            &[offer(&bad_wire)],
+            &[requirement()],
+            d(),
+        )
+        .unwrap_err();
+    assert!(matches!(err, Error::DigestMismatch));
+
+    // Catalogue digest divergence stays DigestMismatch even after the live version is retired.
+    r.retire(
+        &live.identity,
+        p.catalogue_revision,
+        "superseded",
+        "retire-live",
+        &policy(),
+        d(),
+    )
+    .unwrap();
+    let err = r
+        .negotiate_live(
+            &bundle,
+            &[offer(&divergent)],
+            &[offer(&divergent)],
+            &[requirement()],
+            d(),
+        )
+        .unwrap_err();
+    assert!(matches!(err, Error::DigestMismatch));
+
+    // Unpublished mutual offer reports UnsupportedProtocol naming the original offers, not empty slices.
+    let err = r
+        .negotiate_live(
+            &bundle,
+            &[offer(&unpub)],
+            &[offer(&unpub)],
+            &[requirement()],
+            d(),
+        )
+        .unwrap_err();
+    match err {
+        Error::UnsupportedProtocol {
+            family,
+            offered,
+            peer,
+        } => {
+            assert_eq!(family, unpub.identity.family);
+            assert_eq!(offered, vec![unpub.identity.clone()]);
+            assert_eq!(peer, vec![unpub.identity.clone()]);
+        }
+        other => panic!("expected UnsupportedProtocol with original offers, got {other:?}"),
+    }
+}
+
+#[test]
+fn publish_returns_stored_first_writer_provenance_metadata_on_current_and_stale_retries() {
+    let mut alice = doc(0, b"shared-bytes");
+    alice.content_kind = "application/schema+json".into();
+    alice.publisher_claim = "alice".into();
+    alice.source_ref = "alice-ref".into();
+
+    let mut mallory = alice.clone();
+    mallory.content_kind = "text/plain".into();
+    mallory.publisher_claim = "mallory".into();
+    mallory.source_ref = "mallory-ref".into();
+
+    // Offline bundle construction still refuses differing metadata for the same version.
+    assert!(matches!(
+        Bundle::from_documents([alice.clone(), mallory.clone()]),
+        Err(Error::ImmutableConflict)
+    ));
+
+    let mut r = Registry {
+        store: Memory::default(),
+    };
+    let p1 = r.publish(&alice, 0, "pub-alice", &policy(), d()).unwrap();
+    assert_eq!(p1.content_kind, alice.content_kind);
+    assert_eq!(p1.publisher_claim, alice.publisher_claim);
+    assert_eq!(p1.source_ref, alice.source_ref);
+    let writes = r.store.writes;
+
+    // Republishing at current revision preserves first-writer metadata and reports it in Publication.
+    let p2 = r
+        .publish(&mallory, p1.catalogue_revision, "pub-mallory-cur", &policy(), d())
+        .unwrap();
+    assert_eq!(r.store.writes, writes);
+    assert_eq!(p2.content_kind, alice.content_kind);
+    assert_eq!(p2.publisher_claim, alice.publisher_claim);
+    assert_eq!(p2.source_ref, alice.source_ref);
+
+    // Republishing at stale revision 0 also reports the stored first-writer metadata.
+    let p3 = r.publish(&mallory, 0, "pub-mallory-stale", &policy(), d()).unwrap();
+    assert_eq!(r.store.writes, writes);
+    assert_eq!(p3.content_kind, alice.content_kind);
+    assert_eq!(p3.publisher_claim, alice.publisher_claim);
+    assert_eq!(p3.source_ref, alice.source_ref);
+
+    let resolved = r
+        .resolve(&alice.identity.family, alice.identity.version, None, d())
+        .unwrap();
+    assert_eq!(resolved.document, alice);
+}
+
+#[test]
+fn retire_maps_catalogue_cas_conflict_and_retries_transient_pending_conflict() {
+    struct FaultyRetireStore {
+        inner: Memory,
+        inject_race_doc: Option<Document>,
+        pending_conflicts_left: usize,
+        cas_attempts: usize,
+    }
+    impl Store for FaultyRetireStore {
+        fn get(&mut self, key: &str, d: Deadline) -> Result<Option<CommittedValue>> {
+            self.inner.get(key, d)
+        }
+        fn cas(
+            &mut self,
+            key: &str,
+            expected: u64,
+            bytes: &[u8],
+            op: &str,
+            d: Deadline,
+        ) -> Result<u64> {
+            self.cas_attempts += 1;
+            if self.pending_conflicts_left > 0 {
+                self.pending_conflicts_left -= 1;
+                return Err(Error::Store(membus::client::Error::Refused(Refusal {
+                    code: 19,
+                    name: "pending_conflict".into(),
+                    transient: true,
+                })));
+            }
+            if let Some(race_doc) = self.inject_race_doc.take() {
+                // Simulate a concurrent writer committing a new version before our retire CAS lands.
+                let mut raced: Catalogue =
+                    serde_json::from_slice(&self.inner.values[key].bytes)?;
+                raced.catalogue_revision += 1;
+                raced.versions.push(CatalogueEntry {
+                    identity: race_doc.identity,
+                    retired: false,
+                    reason: None,
+                    compatibility_refs: vec![],
+                });
+                let raced_bytes = serde_json::to_vec(&raced)?;
+                self.inner.cas(key, expected, &raced_bytes, "concurrent-pub", d)?;
+            }
+            self.inner.cas(key, expected, bytes, op, d)
+        }
+    }
+
+    let a = doc(0, b"a");
+    let b = doc(1, b"b");
+    let mut seed = Registry {
+        store: Memory::default(),
+    };
+    let p = seed.publish(&a, 0, "pub-a", &policy(), d()).unwrap();
+
+    // Concurrent catalogue commit between read and CAS -> CatalogueConflict, not store_refusal.
+    let mut raced = Registry {
+        store: FaultyRetireStore {
+            inner: seed.store,
+            inject_race_doc: Some(b),
+            pending_conflicts_left: 0,
+            cas_attempts: 0,
+        },
+    };
+    let err = raced
+        .retire(
+            &a.identity,
+            p.catalogue_revision,
+            "superseded",
+            "retire-race",
+            &policy(),
+            d(),
+        )
+        .unwrap_err();
+    assert_eq!(err.code(), "catalogue_conflict");
+    assert!(matches!(
+        err,
+        Error::CatalogueConflict { expected, actual }
+            if expected == p.catalogue_revision && actual == p.catalogue_revision + 1
+    ));
+
+    // One-shot transient pending_conflict (code 19) is retried within the deadline and succeeds.
+    let current_head = raced.catalogue(&a.identity.family, d()).unwrap();
+    raced.store.pending_conflicts_left = 1;
+    raced.store.cas_attempts = 0;
+    let retired = raced
+        .retire(
+            &a.identity,
+            current_head.revision,
+            "superseded",
+            "retire-transient",
+            &policy(),
+            d(),
+        )
+        .unwrap();
+    assert_eq!(raced.store.cas_attempts, 2);
+    assert!(retired
+        .catalogue
+        .versions
+        .iter()
+        .any(|e| e.identity == a.identity && e.retired));
+
+    // Persistent pending_conflict past the deadline returns Error::Deadline.
+    let c = doc(2, b"c");
+    let mut tight_seed = Registry {
+        store: Memory::default(),
+    };
+    let pc = tight_seed.publish(&c, 0, "pub-c", &policy(), d()).unwrap();
+    let mut stuck = Registry {
+        store: FaultyRetireStore {
+            inner: tight_seed.store,
+            inject_race_doc: None,
+            pending_conflicts_left: usize::MAX,
+            cas_attempts: 0,
+        },
+    };
+    let tight = Deadline {
+        unix_ms: membus::now_ms() + 30,
+        local: Instant::now() + Duration::from_millis(30),
+    };
+    let err = stuck
+        .retire(
+            &c.identity,
+            pc.catalogue_revision,
+            "timeout",
+            "retire-timeout",
+            &policy(),
+            tight,
+        )
+        .unwrap_err();
+    assert!(matches!(err, Error::Deadline));
+}

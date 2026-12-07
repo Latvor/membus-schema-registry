@@ -99,106 +99,106 @@ fn check_edges(
         .collect();
     let mut pairs: BTreeMap<(&str, &str), Vec<&str>> = BTreeMap::new();
     for e in edges {
-        pairs
-            .entry((e.source, e.target))
-            .or_default()
-            .push(e.relation);
+        let rels = pairs.entry((e.source, e.target)).or_default();
+        if rels.last() != Some(&e.relation) {
+            rels.push(e.relation);
+        }
     }
 
     let mut structural = 0;
     let mut reported_pairs = BTreeSet::new();
+    let mut prev: Option<(&str, &str, &str)> = None;
+    let mut dup_reported = false;
     for e in edges {
-        let subject = format!("{} -[{}]-> {}", e.source, e.relation, e.target);
-        if policy
-            .vocabulary
-            .as_ref()
-            .is_some_and(|vocabulary| !vocabulary.contains(e.relation))
-        {
-            out.insert(violation(
-                "undeclared-predicate",
-                &subject,
-                "the predicate is not declared by any selected domain edition",
-            ));
-        }
-        if let Some(forward) = inverse_labels.get(e.relation) {
-            out.insert(violation(
-                "inverse-as-predicate",
-                &subject,
-                format!(
-                    "'{}' is the inverse label of '{forward}'; store '{forward}' once on the parent and keep '{}' in metadata.inverse",
-                    e.relation, e.relation
-                ),
-            ));
+        let key = (e.source, e.target, e.relation);
+        let same_as_prev = prev == Some(key);
+        if !same_as_prev {
+            dup_reported = false;
+            if policy
+                .vocabulary
+                .as_ref()
+                .is_some_and(|vocabulary| !vocabulary.contains(e.relation))
+            {
+                let subject = format!("{} -[{}]-> {}", e.source, e.relation, e.target);
+                out.insert(violation(
+                    "undeclared-predicate",
+                    subject,
+                    "the predicate is not declared by any selected domain edition",
+                ));
+            }
+            if let Some(forward) = inverse_labels.get(e.relation) {
+                let subject = format!("{} -[{}]-> {}", e.source, e.relation, e.target);
+                out.insert(violation(
+                    "inverse-as-predicate",
+                    subject,
+                    format!(
+                        "'{}' is the inverse label of '{forward}'; store '{forward}' once on the parent and keep '{}' in metadata.inverse",
+                        e.relation, e.relation
+                    ),
+                ));
+            }
         }
         let Some(expected_inverse) = policy.inverses.get(e.relation) else {
+            prev = Some(key);
             continue;
         };
         structural += 1;
-        check_structural_edge(e, &subject, expected_inverse, &pairs, &mut reported_pairs, out);
+        match e.inverse {
+            None => {}
+            Some(Value::String(s)) if s == expected_inverse => {}
+            Some(other) => {
+                let subject = format!("{} -[{}]-> {}", e.source, e.relation, e.target);
+                out.insert(violation(
+                    "inverse-label-mismatch",
+                    subject,
+                    format!("metadata.inverse must be \"{expected_inverse}\", found {other}"),
+                ));
+            }
+        }
+        if same_as_prev {
+            if !dup_reported {
+                let subject = format!("{} -[{}]-> {}", e.source, e.relation, e.target);
+                out.insert(violation(
+                    "duplicate-edge",
+                    subject,
+                    "the same structural edge is stored more than once",
+                ));
+                dup_reported = true;
+            }
+            continue;
+        }
+        prev = Some(key);
+        if e.source == e.target {
+            let subject = format!("{} -[{}]-> {}", e.source, e.relation, e.target);
+            out.insert(violation(
+                "self-part",
+                subject,
+                "a record cannot be a part of itself",
+            ));
+            continue;
+        }
+        if let Some(reverse) = pairs.get(&(e.target, e.source)) {
+            let pair = if e.source < e.target {
+                (e.source, e.target)
+            } else {
+                (e.target, e.source)
+            };
+            if reported_pairs.insert(pair) {
+                out.insert(violation(
+                    "reverse-edge",
+                    format!("{} -> {}", e.target, e.source),
+                    format!(
+                        "'{}' -[{}]-> '{}' is stored, so the child -> parent edge [{}] closes a strongly connected component; drop it and keep the inverse reading in metadata.inverse",
+                        e.source,
+                        e.relation,
+                        e.target,
+                        reverse.join(", ")
+                    ),
+                ));
+            }
+        }
     }
     structural
-}
-
-fn check_structural_edge<'a>(
-    e: &Edge<'a>,
-    subject: &str,
-    expected_inverse: &str,
-    pairs: &BTreeMap<(&'a str, &'a str), Vec<&'a str>>,
-    reported_pairs: &mut BTreeSet<(&'a str, &'a str)>,
-    out: &mut BTreeSet<Violation>,
-) {
-    if e.source == e.target {
-        out.insert(violation(
-            "self-part",
-            subject,
-            "a record cannot be a part of itself",
-        ));
-    }
-    match e.inverse {
-        None => {}
-        Some(Value::String(s)) if s == expected_inverse => {}
-        Some(other) => {
-            out.insert(violation(
-                "inverse-label-mismatch",
-                subject,
-                format!("metadata.inverse must be \"{expected_inverse}\", found {other}"),
-            ));
-        }
-    }
-    let forward = &pairs[&(e.source, e.target)];
-    if forward.iter().filter(|r| **r == e.relation).count() > 1 {
-        out.insert(violation(
-            "duplicate-edge",
-            subject,
-            "the same structural edge is stored more than once",
-        ));
-    }
-    if e.source == e.target {
-        return;
-    }
-    if let Some(reverse) = pairs.get(&(e.target, e.source)) {
-        let key = if e.source < e.target {
-            (e.source, e.target)
-        } else {
-            (e.target, e.source)
-        };
-        if reported_pairs.insert(key) {
-            let mut reverse = reverse.clone();
-            reverse.sort_unstable();
-            reverse.dedup();
-            out.insert(violation(
-                "reverse-edge",
-                format!("{} -> {}", e.target, e.source),
-                format!(
-                    "'{}' -[{}]-> '{}' is stored, so the child -> parent edge [{}] closes a strongly connected component; drop it and keep the inverse reading in metadata.inverse",
-                    e.source,
-                    e.relation,
-                    e.target,
-                    reverse.join(", ")
-                ),
-            ));
-        }
-    }
 }
 
 /// A strongly connected component of two or more nodes, members sorted.
@@ -249,7 +249,8 @@ fn compute_sccs(
     let mut structural = vec![false; groups.len()];
     for (e, &(source, target)) in edges.iter().zip(&endpoints) {
         let c = component_of[source];
-        if c != NO_COMPONENT
+        if source != target
+            && c != NO_COMPONENT
             && c == component_of[target]
             && !structural[c]
             && policy.inverses.contains_key(e.relation)

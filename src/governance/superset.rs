@@ -41,14 +41,26 @@ fn check_properties(
     out: &mut Vec<String>,
 ) {
     let empty = Map::new();
-    let pa = old_obj
-        .get("properties")
-        .and_then(Value::as_object)
-        .unwrap_or(&empty);
-    let pb = new_obj
-        .get("properties")
-        .and_then(Value::as_object)
-        .unwrap_or(&empty);
+    let pa = match old_obj.get("properties") {
+        None => &empty,
+        Some(Value::Object(m)) => m,
+        Some(_) => {
+            out.push(format!(
+                "{here}: malformed properties map and cannot be proven compatible"
+            ));
+            return;
+        }
+    };
+    let pb = match new_obj.get("properties") {
+        None => &empty,
+        Some(Value::Object(m)) => m,
+        Some(_) => {
+            out.push(format!(
+                "{here}: malformed properties map and cannot be proven compatible"
+            ));
+            return;
+        }
+    };
     let old_additional = old_obj.get("additionalProperties");
     let new_additional = new_obj.get("additionalProperties");
 
@@ -125,17 +137,25 @@ fn check_keyword(
     match key {
         "type" => check_type(a, b, here, out),
         "required" => {
-            let set = |v: Option<&Value>| -> BTreeSet<String> {
-                v.and_then(Value::as_array)
-                    .map(|arr| {
-                        arr.iter()
-                            .filter_map(|x| x.as_str().map(str::to_string))
-                            .collect()
-                    })
-                    .unwrap_or_default()
+            let parse_required = |v: Option<&Value>| -> Option<BTreeSet<String>> {
+                match v {
+                    None => Some(BTreeSet::new()),
+                    Some(Value::Array(arr)) => arr
+                        .iter()
+                        .map(|x| x.as_str().map(str::to_string))
+                        .collect(),
+                    Some(_) => None,
+                }
             };
-            for field in set(b).difference(&set(a)) {
-                out.push(format!("{here}: adds required field '{field}'"));
+            match (parse_required(a), parse_required(b)) {
+                (Some(ra), Some(rb)) => {
+                    for field in rb.difference(&ra) {
+                        out.push(format!("{here}: adds required field '{field}'"));
+                    }
+                }
+                _ => out.push(format!(
+                    "{here}: malformed required list and cannot be proven compatible"
+                )),
             }
         }
         "enum" => match (a.and_then(Value::as_array), b.and_then(Value::as_array)) {
@@ -296,17 +316,122 @@ fn report_identity_drops(old: &Value, new: Option<&Value>, at: &str, out: &mut V
     }
 }
 
+/// Reference keywords whose target can change meaning when another schema
+/// location outside `$defs`/`definitions` changes.
+const REF_KEYWORDS: &[&str] = &["$ref", "$dynamicRef", "$recursiveRef"];
+
+/// True when two schemas are identical at every non-annotation schema keyword.
+/// Only schema-bearing subtrees ignore `ANNOTATIONS`, so instance data (`enum`,
+/// `const`, `default`) and property names are compared verbatim.
+fn schema_equal_modulo_annotations(a: &Value, b: &Value) -> bool {
+    if a == b {
+        return true;
+    }
+    let (Some(oa), Some(ob)) = (a.as_object(), b.as_object()) else {
+        return false;
+    };
+    let keys: BTreeSet<&String> = oa.keys().chain(ob.keys()).collect();
+    for k in keys {
+        let ks = k.as_str();
+        if ANNOTATIONS.contains(&ks) {
+            continue;
+        }
+        match (oa.get(k), ob.get(k)) {
+            (Some(va), Some(vb)) => {
+                if va == vb {
+                    continue;
+                }
+                let eq = if SCHEMA_KEYWORDS.contains(&ks) {
+                    schema_equal_modulo_annotations(va, vb)
+                } else if SCHEMA_ARRAY_KEYWORDS.contains(&ks) {
+                    match (va.as_array(), vb.as_array()) {
+                        (Some(aa), Some(ab)) if aa.len() == ab.len() => aa
+                            .iter()
+                            .zip(ab.iter())
+                            .all(|(x, y)| schema_equal_modulo_annotations(x, y)),
+                        _ => false,
+                    }
+                } else if SCHEMA_MAP_KEYWORDS.contains(&ks) {
+                    match (va.as_object(), vb.as_object()) {
+                        (Some(ma), Some(mb)) if ma.len() == mb.len() => ma.iter().all(|(mk, mv)| {
+                            mb.get(mk)
+                                .is_some_and(|nv| schema_equal_modulo_annotations(mv, nv))
+                        }),
+                        _ => false,
+                    }
+                } else {
+                    false
+                };
+                if !eq {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+    }
+    true
+}
+
+/// Report any `$ref` pointing outside `#/$defs/` / `#/definitions/`, or any
+/// `$dynamicRef`/`$recursiveRef`, anywhere in schema-bearing positions. Because
+/// `$defs`/`definitions` changes are refused wholesale, a reference targeting
+/// another location (such as `#/properties/...`, `#`, or an `$anchor`) could
+/// see a widening change flipped to narrowing under `oneOf`, `not`, `if`,
+/// `contains`+`maxContains`, or `unevaluatedProperties`.
+fn report_non_defs_references(schema: &Value, at: &str, out: &mut Vec<String>) {
+    let Some(o) = schema.as_object() else {
+        return;
+    };
+    for kw in REF_KEYWORDS {
+        if let Some(val) = o.get(*kw) {
+            let defs_only = *kw == "$ref"
+                && val
+                    .as_str()
+                    .is_some_and(|r| r.starts_with("#/$defs/") || r.starts_with("#/definitions/"));
+            if !defs_only {
+                out.push(format!(
+                    "{at}.{kw}: references {val} outside $defs/definitions in a changed schema and cannot be proven compatible"
+                ));
+            }
+        }
+    }
+    for (k, sub) in o {
+        let k = k.as_str();
+        match sub {
+            Value::Object(_) if SCHEMA_KEYWORDS.contains(&k) => {
+                report_non_defs_references(sub, &format!("{at}.{k}"), out);
+            }
+            Value::Array(items) if SCHEMA_ARRAY_KEYWORDS.contains(&k) => {
+                for (i, s) in items.iter().enumerate() {
+                    report_non_defs_references(s, &format!("{at}.{k}[{i}]"), out);
+                }
+            }
+            Value::Object(m) if SCHEMA_MAP_KEYWORDS.contains(&k) => {
+                for (name, s) in m {
+                    report_non_defs_references(s, &format!("{at}.{k}.{name}"), out);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 /// Conservative check that every instance `old` accepts is accepted by `new`.
 /// Anything this cannot prove is reported, including a dropped identity
 /// keyword (`$id`, `$anchor`, `$dynamicAnchor`, `$recursiveAnchor`, `$schema`,
-/// `$vocabulary`) at any schema location.
+/// `$vocabulary`) at any schema location and any reference outside
+/// `$defs`/`definitions` in a semantically changed schema.
 pub fn schema_accepts_superset(old: &Value, new: &Value, at: &str, out: &mut Vec<String>) {
+    let before = out.len();
     compare(old, new, at, out);
     report_identity_drops(old, Some(new), at, out);
+    if out.len() == before && !schema_equal_modulo_annotations(old, new) {
+        report_non_defs_references(new, at, out);
+    }
 }
 
 fn compare(old: &Value, new: &Value, at: &str, out: &mut Vec<String>) {
-    if old == new {
+    if schema_equal_modulo_annotations(old, new) {
         return;
     }
     let (Some(o), Some(n)) = (old.as_object(), new.as_object()) else {

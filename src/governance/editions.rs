@@ -5,19 +5,150 @@ use super::{
 };
 use crate::{digest, read_bounded, Result};
 use serde::Serialize;
-use serde_json::{Map, Value};
+use serde_json::{
+    ser::{Formatter, PrettyFormatter},
+    Map, Serializer, Value,
+};
 use std::{
     cmp::Ordering,
     collections::{BTreeMap, BTreeSet},
+    io,
     path::{Path, PathBuf},
 };
 
+/// Formats finite IEEE-754 floats to match Python's `json.dumps` (`repr` mode:
+/// shortest round-trip decimal, scientific notation for `exp < -4` or `exp >= 16`
+/// with explicit exponent sign and at least two exponent digits, fixed-point with
+/// `.0` otherwise).
+fn format_python_f64(value: f64) -> io::Result<String> {
+    if !value.is_finite() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "non-finite float in schema",
+        ));
+    }
+    if value == 0.0 {
+        return Ok(if value.is_sign_negative() {
+            "-0.0".into()
+        } else {
+            "0.0".into()
+        });
+    }
+    let sign = if value.is_sign_negative() { "-" } else { "" };
+    let exp_str = format!("{:e}", value.abs());
+    let (mantissa, exp_part) = exp_str
+        .split_once('e')
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "missing float exponent"))?;
+    let exp: i32 = exp_part
+        .parse()
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "invalid float exponent"))?;
+    let digits: String = mantissa.chars().filter(|&c| c != '.').collect();
+    if !(-4..16).contains(&exp) {
+        let body = if digits.len() == 1 {
+            digits
+        } else {
+            format!("{}.{}", &digits[..1], &digits[1..])
+        };
+        let exp_sign = if exp >= 0 { '+' } else { '-' };
+        Ok(format!("{sign}{body}e{exp_sign}{:02}", exp.unsigned_abs()))
+    } else if exp < 0 {
+        Ok(format!("{sign}0.{}{digits}", "0".repeat((-exp - 1) as usize)))
+    } else {
+        let int_len = (exp as usize) + 1;
+        if int_len >= digits.len() {
+            Ok(format!("{sign}{digits}{}.0", "0".repeat(int_len - digits.len())))
+        } else {
+            Ok(format!("{sign}{}.{}", &digits[..int_len], &digits[int_len..]))
+        }
+    }
+}
+
+struct PythonJsonFormatter<'a>(PrettyFormatter<'a>);
+
+impl<'a> Formatter for PythonJsonFormatter<'a> {
+    fn write_f32<W>(&mut self, writer: &mut W, value: f32) -> io::Result<()>
+    where
+        W: ?Sized + io::Write,
+    {
+        writer.write_all(format_python_f64(f64::from(value))?.as_bytes())
+    }
+    fn write_f64<W>(&mut self, writer: &mut W, value: f64) -> io::Result<()>
+    where
+        W: ?Sized + io::Write,
+    {
+        writer.write_all(format_python_f64(value)?.as_bytes())
+    }
+    fn begin_array<W>(&mut self, writer: &mut W) -> io::Result<()>
+    where
+        W: ?Sized + io::Write,
+    {
+        self.0.begin_array(writer)
+    }
+    fn end_array<W>(&mut self, writer: &mut W) -> io::Result<()>
+    where
+        W: ?Sized + io::Write,
+    {
+        self.0.end_array(writer)
+    }
+    fn begin_array_value<W>(&mut self, writer: &mut W, first: bool) -> io::Result<()>
+    where
+        W: ?Sized + io::Write,
+    {
+        self.0.begin_array_value(writer, first)
+    }
+    fn end_array_value<W>(&mut self, writer: &mut W) -> io::Result<()>
+    where
+        W: ?Sized + io::Write,
+    {
+        self.0.end_array_value(writer)
+    }
+    fn begin_object<W>(&mut self, writer: &mut W) -> io::Result<()>
+    where
+        W: ?Sized + io::Write,
+    {
+        self.0.begin_object(writer)
+    }
+    fn end_object<W>(&mut self, writer: &mut W) -> io::Result<()>
+    where
+        W: ?Sized + io::Write,
+    {
+        self.0.end_object(writer)
+    }
+    fn begin_object_key<W>(&mut self, writer: &mut W, first: bool) -> io::Result<()>
+    where
+        W: ?Sized + io::Write,
+    {
+        self.0.begin_object_key(writer, first)
+    }
+    fn end_object_key<W>(&mut self, writer: &mut W) -> io::Result<()>
+    where
+        W: ?Sized + io::Write,
+    {
+        self.0.end_object_key(writer)
+    }
+    fn begin_object_value<W>(&mut self, writer: &mut W) -> io::Result<()>
+    where
+        W: ?Sized + io::Write,
+    {
+        self.0.begin_object_value(writer)
+    }
+    fn end_object_value<W>(&mut self, writer: &mut W) -> io::Result<()>
+    where
+        W: ?Sized + io::Write,
+    {
+        self.0.end_object_value(writer)
+    }
+}
+
 /// The digest a workspace binds for a schema: SHA-256 of the canonical wire
-/// encoding (keys sorted, two-space indent, trailing newline).
+/// encoding (keys sorted, two-space indent, Python-compatible float rendering,
+/// trailing newline).
 pub fn schema_binding_digest(schema: &Value) -> Result<String> {
-    let mut text = serde_json::to_string_pretty(&sorted(schema))?;
-    text.push('\n');
-    Ok(digest(text.as_bytes()))
+    let mut buf = Vec::new();
+    let mut serializer = Serializer::with_formatter(&mut buf, PythonJsonFormatter(PrettyFormatter::new()));
+    sorted(schema).serialize(&mut serializer)?;
+    buf.push(b'\n');
+    Ok(digest(&buf))
 }
 
 fn sorted(v: &Value) -> Value {

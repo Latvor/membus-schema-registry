@@ -45,23 +45,23 @@ pub struct CatalogueHead {
     pub revision: u64,
     pub catalogue: Catalogue,
 }
+/// Result of publishing an immutable leaf into the catalogue.
+///
+/// Leaf immutability is keyed on `(identity, bytes)`. Provenance metadata
+/// (`content_kind`, `publisher_claim`, `source_ref`) is first-writer-wins on
+/// the stored leaf and is always returned verbatim from the stored document.
 #[derive(Debug, Serialize)]
 pub struct Publication {
     pub protocol: String,
     pub identity: Identity,
+    pub content_kind: String,
+    pub publisher_claim: String,
+    pub source_ref: String,
     pub catalogue_revision: u64,
     pub generation: u64,
     pub retired: bool,
 }
-#[derive(Debug, Serialize)]
-pub struct Resolution {
-    pub protocol: String,
-    pub document: Document,
-    pub source: String,
-    pub catalogue_revision: Option<u64>,
-    pub retirement_status: String,
-    pub freshness: String,
-}
+pub use crate::Resolution;
 /// Explicit operator assertion for the reviewed release's nonexpiring namespace.
 /// Lifecycle-enabled stores are unsupported until a real policy capability is received.
 pub enum PublicationPolicy {
@@ -257,6 +257,9 @@ impl<S: Store> Registry<S> {
                     return Ok(Publication {
                         protocol: PROTOCOL.into(),
                         identity: doc.identity.clone(),
+                        content_kind: existing.content_kind,
+                        publisher_claim: existing.publisher_claim,
+                        source_ref: existing.source_ref,
                         catalogue_revision: initial.revision,
                         generation: initial.catalogue.catalogue_revision,
                         retired: entry.retired,
@@ -271,7 +274,7 @@ impl<S: Store> Registry<S> {
         // Validate capacity and conflicting catalogue intent before creating a leaf.
         Self::publication_catalogue(initial.catalogue.clone(), doc)?;
         let mut tries = 0;
-        loop {
+        let stored_doc = loop {
             budget(d)?;
             match self.store.get(&leaf, d)? {
                 Some(v) => {
@@ -283,10 +286,10 @@ impl<S: Store> Registry<S> {
                     if existing.identity != doc.identity || existing.bytes != doc.bytes {
                         return Err(Error::ImmutableConflict);
                     }
-                    break;
+                    break existing;
                 }
                 None => match self.store.cas(&leaf, 0, &bytes, &leaf_op, d) {
-                    Ok(_) => break,
+                    Ok(_) => break doc.clone(),
                     Err(e) if conflict(&e) => {
                         tries += 1;
                         pause(&e, d, tries)?;
@@ -294,7 +297,7 @@ impl<S: Store> Registry<S> {
                     Err(e) => return Err(e),
                 },
             }
-        }
+        };
         let mut head = initial;
         loop {
             budget(d)?;
@@ -308,6 +311,9 @@ impl<S: Store> Registry<S> {
                 return Ok(Publication {
                     protocol: PROTOCOL.into(),
                     identity: doc.identity.clone(),
+                    content_kind: stored_doc.content_kind,
+                    publisher_claim: stored_doc.publisher_claim,
+                    source_ref: stored_doc.source_ref,
                     catalogue_revision: head.revision,
                     generation: catalogue.catalogue_revision,
                     retired: entry.retired,
@@ -323,6 +329,9 @@ impl<S: Store> Registry<S> {
                     return Ok(Publication {
                         protocol: PROTOCOL.into(),
                         identity: doc.identity.clone(),
+                        content_kind: stored_doc.content_kind,
+                        publisher_claim: stored_doc.publisher_claim,
+                        source_ref: stored_doc.source_ref,
                         catalogue_revision: rev,
                         generation: catalogue.catalogue_revision,
                         retired: entry.retired,
@@ -431,15 +440,47 @@ impl<S: Store> Registry<S> {
         if bytes.len() > MAX_CATALOGUE {
             return Err(Error::CatalogueFull);
         }
-        budget(d)?;
-        head.revision = self.store.cas(
-            &catalogue_key(&identity.family)?,
-            expected,
-            &bytes,
-            &retire_op,
-            d,
-        )?;
-        Ok(head)
+        let cat_key = catalogue_key(&identity.family)?;
+        let mut tries = 0;
+        loop {
+            budget(d)?;
+            match self.store.cas(&cat_key, expected, &bytes, &retire_op, d) {
+                Ok(rev) => {
+                    head.revision = rev;
+                    return Ok(head);
+                }
+                Err(e)
+                    if matches!(
+                        &e,
+                        Error::Store(membus::client::Error::Refused(r)) if r.code == 19
+                    ) =>
+                {
+                    tries += 1;
+                    pause(&e, d, tries)?;
+                }
+                Err(e) if conflict(&e) => {
+                    let actual_head = self.catalogue(&identity.family, d)?;
+                    if let Some(entry) = actual_head
+                        .catalogue
+                        .versions
+                        .iter()
+                        .find(|e| e.identity.version == identity.version)
+                    {
+                        if &entry.identity == identity
+                            && entry.retired
+                            && entry.reason.as_deref() == Some(reason)
+                        {
+                            return Ok(actual_head);
+                        }
+                    }
+                    return Err(Error::CatalogueConflict {
+                        expected,
+                        actual: actual_head.revision,
+                    });
+                }
+                Err(e) => return Err(e),
+            }
+        }
     }
     /// Candidates only; compatible labels do not authorize decoding or implementation claims.
     pub fn compatible_range(
@@ -502,13 +543,32 @@ impl<S: Store> Registry<S> {
         validate_negotiation_inputs(local, peer, requirements)?;
         let mut eligible = BTreeSet::new();
         let mut retired = BTreeSet::new();
+        let mut catalogued: BTreeMap<(String, Version), Identity> = BTreeMap::new();
         for r in requirements {
             let h = self.catalogue(&r.family, d)?;
             for e in h.catalogue.versions {
+                catalogued.insert(
+                    (e.identity.family.clone(), e.identity.version),
+                    e.identity.clone(),
+                );
                 if e.retired {
                     retired.insert(e.identity);
                 } else {
                     eligible.insert(e.identity);
+                }
+            }
+            for offer in local.iter().chain(peer.iter()) {
+                if offer.identity.family == r.family
+                    && offer.identity.version.major == r.major
+                    && (r.min_minor..=r.max_minor).contains(&offer.identity.version.minor)
+                {
+                    if let Some(live_id) =
+                        catalogued.get(&(offer.identity.family.clone(), offer.identity.version))
+                    {
+                        if live_id != &offer.identity {
+                            return Err(Error::DigestMismatch);
+                        }
+                    }
                 }
             }
         }
@@ -544,6 +604,21 @@ impl<S: Store> Registry<S> {
                     if retired_match {
                         return Err(Error::Retired);
                     }
+                }
+                if let Error::UnsupportedProtocol { family, .. } = err {
+                    return Err(Error::UnsupportedProtocol {
+                        offered: local
+                            .iter()
+                            .filter(|o| o.identity.family == family)
+                            .map(|o| o.identity.clone())
+                            .collect(),
+                        peer: peer
+                            .iter()
+                            .filter(|o| o.identity.family == family)
+                            .map(|o| o.identity.clone())
+                            .collect(),
+                        family,
+                    });
                 }
                 return Err(err);
             }

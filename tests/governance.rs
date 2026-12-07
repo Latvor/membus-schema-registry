@@ -1,4 +1,4 @@
-use schema_registry::{digest, governance::*, Error};
+use schema_registry::{digest, governance::*, Error, PROTOCOL};
 use serde_json::{json, Map, Value};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -109,6 +109,17 @@ fn self_part_duplicates_and_long_cycles_are_refused() {
     let r = verify_structure(&records, &StructurePolicy::default());
     assert!(r.ok);
     assert_eq!(r.sccs.len(), 1);
+
+    // A has-part self-loop on a node in a non-structural cycle reports self-part,
+    // not structural-cycle, because the self-loop does not traverse distinct cycle members.
+    let records = vec![
+        record("a", &[part("a"), ("refines", "b", None)]),
+        record("b", &[("supports", "c", None)]),
+        record("c", &[("refines", "a", None)]),
+    ];
+    let r = verify_structure(&records, &StructurePolicy::default());
+    assert_eq!(codes(&r), ["self-part"]);
+    assert_eq!(r.sccs, [vec!["a", "b", "c"]]);
 }
 
 #[test]
@@ -173,6 +184,48 @@ fn binding_digest_matches_the_wire_encoding() {
         schema_binding_digest(&schema).unwrap(),
         "4c08a9150ea86ccd2d2f0db2aacb6a7d5431ada765d9ef84ddfd7876c872255b"
     );
+
+    // Small, boundary, subnormal, and large floats match Python's json.dumps wire encoding.
+    for (case, expected) in [
+        (
+            json!({"minimum": 1e-05}),
+            "c850a6befd88a3dcbc6a9e9e85e0ddbe00407c3545567102289812363a0d27ae",
+        ),
+        (
+            json!({"multipleOf": 1.5e-05}),
+            "1be0758d941128e3eb38ff91175f893fa431502c22c29e67b78b1d8e0049a40d",
+        ),
+        (
+            json!({"minimum": 0.0001}),
+            "78195168335def772e51a1c8359a17485bc819ef8d80afa897f2c2040753709d",
+        ),
+        (
+            json!({"minimum": -1e-05}),
+            "a239f1851b177a707989dcb65969531574c8932f2532d48f0191376e64bb7d93",
+        ),
+        (
+            json!({"maximum": 1e16}),
+            "2a04bc45e7347393095d76ca34d33aa5199d545a20733e3d3b286b6c68d2ef29",
+        ),
+        (
+            json!({"maximum": 1.5e16}),
+            "7989db9b75861b0a7e65c48e19700d7d8f45c7e77043c2ba4f25e3c152852734",
+        ),
+        (
+            json!({"maximum": 1e15}),
+            "4ca653083539a8a86b29e19046b4fad7613211c65250b0d2bab808004fccef43",
+        ),
+        (
+            json!({"minimum": 0.5}),
+            "56e196ce8e88144fa04a8bb3cae71a85b7a223a7d53e3c283d3f34a306009197",
+        ),
+        (
+            json!({"minimum": 5e-324}),
+            "bd60ceed4601295049846c73b88833d6d5f8a4845e765e91e9ecde4b626fd374",
+        ),
+    ] {
+        assert_eq!(schema_binding_digest(&case).unwrap(), expected, "{case}");
+    }
 }
 
 #[test]
@@ -936,4 +989,286 @@ fn requirements_and_ambiguity() {
     let c = vcodes(&r);
     assert!(c.contains(&"requirement-unsatisfied"), "{c:?}");
     assert!(c.contains(&"schema-ambiguous"), "{c:?}");
+}
+
+#[test]
+fn schema_superset_refuses_non_defs_reference_targets_in_changed_schemas() {
+    let check = |old: Value, new: Value| {
+        let mut out = Vec::new();
+        schema_accepts_superset(&old, &new, "$", &mut out);
+        out
+    };
+
+    // oneOf: widening a referenced non-$defs property causes previously valid
+    // instances to match two branches and fail oneOf.
+    let c1_old = json!({
+        "type": "object",
+        "properties": {
+            "tag": {"enum": ["x"]},
+            "val": {"oneOf": [{"$ref": "#/properties/tag"}, {"enum": ["y"]}]}
+        }
+    });
+    let mut c1_new = c1_old.clone();
+    c1_new["properties"]["tag"]["enum"] = json!(["x", "y"]);
+    let c1 = check(c1_old.clone(), c1_new.clone());
+    assert!(!c1.is_empty(), "oneOf via non-$defs $ref must be refused");
+    assert!(
+        c1.iter()
+            .any(|p| p.contains("$.properties.val.oneOf[0].$ref")),
+        "{c1:?}"
+    );
+
+    // The same case fails check_edition_migration as schema-incompatible.
+    let mut f = Fixture::new();
+    let a = f.domain("a.json", domain("work", json!("1"), &[], c1_old));
+    let b = f.domain("b.json", domain("work", json!("2"), &[], c1_new.clone()));
+    let r = check_edition_migration(
+        &f.system(&[a], bind(&json!({
+            "type": "object",
+            "properties": {
+                "tag": {"enum": ["x"]},
+                "val": {"oneOf": [{"$ref": "#/properties/tag"}, {"enum": ["y"]}]}
+            }
+        })), json!({})),
+        &f.system(&[b], bind(&c1_new), json!({})),
+        &none(),
+    );
+    assert!(!r.ok);
+    assert_eq!(vcodes(&r), ["schema-incompatible"]);
+
+    // unevaluatedProperties via $ref: dropping a property on the target stops it
+    // from being evaluated at the referring site.
+    let c2_old = json!({
+        "type": "object",
+        "properties": {
+            "base": {"properties": {"a": {"type": "string"}}},
+            "item": {"$ref": "#/properties/base", "unevaluatedProperties": false}
+        }
+    });
+    let mut c2_new = c2_old.clone();
+    c2_new["properties"]["base"] = json!({});
+    let c2 = check(c2_old, c2_new);
+    assert!(
+        c2.iter().any(|p| p.contains("$.properties.item.$ref")),
+        "{c2:?}"
+    );
+
+    // not: {"$ref": "#"}: widening the root narrows the negated property.
+    let c3_old = json!({
+        "type": "object",
+        "properties": {
+            "a": {"type": "string"},
+            "b": {"not": {"$ref": "#"}}
+        }
+    });
+    let mut c3_new = c3_old.clone();
+    c3_new["properties"]["a"]["type"] = json!(["string", "null"]);
+    let c3 = check(c3_old.clone(), c3_new);
+    assert!(
+        c3.iter().any(|p| p.contains("$.properties.b.not.$ref")),
+        "{c3:?}"
+    );
+
+    // $anchor / $dynamicRef / $recursiveRef targets outside $defs are refused on change.
+    let anchor_old = json!({
+        "properties": {
+            "tag": {"$anchor": "T", "enum": ["x"]},
+            "val": {"oneOf": [{"$ref": "#T"}, {"enum": ["y"]}]}
+        }
+    });
+    let mut anchor_new = anchor_old.clone();
+    anchor_new["properties"]["tag"]["enum"] = json!(["x", "y"]);
+    assert!(!check(anchor_old, anchor_new).is_empty());
+
+    let dyn_old = json!({
+        "properties": {
+            "tag": {"$dynamicAnchor": "T", "enum": ["x"]},
+            "val": {"not": {"$dynamicRef": "#T"}}
+        }
+    });
+    let mut dyn_new = dyn_old.clone();
+    dyn_new["properties"]["tag"]["enum"] = json!(["x", "y"]);
+    assert!(!check(dyn_old, dyn_new).is_empty());
+
+    // Annotation-only changes on a schema with a non-$defs $ref remain valid.
+    let mut annotated = c3_old.clone();
+    annotated["description"] = json!("documentation update only");
+    assert!(check(c3_old, annotated).is_empty());
+}
+
+#[test]
+fn schema_superset_refuses_malformed_required_and_properties_and_allows_unevaluated_annotations() {
+    let check = |old: Value, new: Value| {
+        let mut out = Vec::new();
+        schema_accepts_superset(&old, &new, "$", &mut out);
+        out
+    };
+
+    // Malformed required (non-array or non-string entries) must be refused, not treated as empty.
+    for bad in [json!("ab"), json!([1]), json!(true)] {
+        let p = check(
+            json!({"type": "object", "properties": {"a": {"type": "string"}}}),
+            json!({"type": "object", "properties": {"a": {"type": "string"}}, "required": bad}),
+        );
+        assert!(
+            p.iter().any(|m| m.contains("$.required: malformed")),
+            "bad={bad}: {p:?}"
+        );
+    }
+
+    // Malformed properties (non-object) must also be refused.
+    let p = check(
+        json!({"type": "object"}),
+        json!({"type": "object", "properties": "invalid"}),
+    );
+    assert!(
+        p.iter().any(|m| m.contains("$.properties: malformed")),
+        "{p:?}"
+    );
+
+    // Annotation-only edits under unevaluatedProperties/unevaluatedItems do not change
+    // evaluated names or accepted instances and are accepted.
+    assert!(check(
+        json!({"properties": {"x": {"type": "string"}}, "unevaluatedProperties": false}),
+        json!({"description": "clarified", "properties": {"x": {"type": "string", "title": "X"}}, "unevaluatedProperties": false}),
+    )
+    .is_empty());
+    assert!(check(
+        json!({"prefixItems": [{"type": "string"}], "unevaluatedItems": false}),
+        json!({"title": "tuple", "prefixItems": [{"type": "string", "description": "first"}], "unevaluatedItems": false}),
+    )
+    .is_empty());
+}
+
+#[test]
+fn cli_offline_governance_runs_without_store_feature() {
+    use std::{
+        fs,
+        process::Command,
+        time::{SystemTime, UNIX_EPOCH},
+    };
+
+    let run_schema = |args: &[&str]| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_schema"));
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000);
+        }
+        cmd.args(args).output().unwrap()
+    };
+
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/canvas-graph.json");
+    let ok_out = run_schema(&["verify-structure", "--records", fixture.to_str().unwrap()]);
+    assert!(
+        ok_out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ok_out.stdout)
+    );
+    let report: Value = serde_json::from_slice(&ok_out.stdout).unwrap();
+    assert_eq!(report["ok"], Value::Bool(true));
+
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("var/cli-governance")
+        .join(stamp.to_string());
+    fs::create_dir_all(&root).unwrap();
+
+    let bad_records = root.join("bad-records.json");
+    fs::write(
+        &bad_records,
+        br#"[{"id":"a","relations":[{"relation":"has-part","target":"a"}]}]"#,
+    )
+    .unwrap();
+    let bad_out = run_schema(&[
+        "verify-structure",
+        "--records",
+        bad_records.to_str().unwrap(),
+    ]);
+    assert_eq!(bad_out.status.code(), Some(2));
+    let bad_report: Value = serde_json::from_slice(&bad_out.stdout).unwrap();
+    assert_eq!(bad_report["ok"], Value::Bool(false));
+
+    let domain_bytes = serde_json::to_vec_pretty(&domain(
+        "work",
+        json!("1"),
+        &[HAS_PART],
+        task_schema(),
+    ))
+    .unwrap();
+    fs::write(root.join("domain.json"), &domain_bytes).unwrap();
+    let system_doc = json!({
+        "format": "g60-agent-system/0.1",
+        "instance_id": "ws",
+        "backend": {"type": "membus-v2", "namespace": "ws", "mode": "primary"},
+        "store_schema": "managed-ai-store/1",
+        "core_version": "0.4.2",
+        "domains": [{"path": "domain.json", "sha256": digest(&domain_bytes)}],
+        "schema_bindings": bind(&task_schema()),
+    });
+    let system_path = root.join("system.json");
+    fs::write(&system_path, serde_json::to_vec_pretty(&system_doc).unwrap()).unwrap();
+    let ed_out = run_schema(&[
+        "check-edition",
+        "--current",
+        system_path.to_str().unwrap(),
+        "--proposed",
+        system_path.to_str().unwrap(),
+    ]);
+    assert!(
+        ed_out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ed_out.stdout)
+    );
+    let ed_report: Value = serde_json::from_slice(&ed_out.stdout).unwrap();
+    assert_eq!(ed_report["ok"], Value::Bool(true));
+
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn contract_pins_match_tracked_source_bytes() {
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let pins_bytes = std::fs::read(manifest_dir.join("docs/CONTRACT-PINS.json")).unwrap();
+    let pins: Value = serde_json::from_slice(&pins_bytes).unwrap();
+    assert_eq!(pins["protocol"], PROTOCOL);
+    let contracts = pins["contracts"].as_array().unwrap();
+    assert!(!contracts.is_empty());
+    for entry in contracts {
+        let rel = entry["source_ref"].as_str().unwrap();
+        assert!(
+            !rel.is_empty() && !rel.starts_with('/') && !rel.contains(".."),
+            "invalid source_ref: {rel}"
+        );
+        let raw = std::fs::read(manifest_dir.join(rel)).unwrap();
+        let canonical = if rel.starts_with("bundles/") {
+            raw
+        } else {
+            // Normalize CRLF checkouts to canonical Git-blob LF bytes for text sources.
+            let mut normalized = Vec::with_capacity(raw.len());
+            let mut i = 0;
+            while i < raw.len() {
+                if raw[i] == b'\r' && raw.get(i + 1) == Some(&b'\n') {
+                    i += 1;
+                    continue;
+                }
+                normalized.push(raw[i]);
+                i += 1;
+            }
+            normalized
+        };
+        assert_eq!(
+            canonical.len() as u64,
+            entry["bytes"].as_u64().unwrap(),
+            "bytes mismatch for {rel}"
+        );
+        assert_eq!(
+            digest(&canonical),
+            entry["sha256"].as_str().unwrap(),
+            "sha256 mismatch for {rel}"
+        );
+    }
 }

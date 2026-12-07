@@ -6,15 +6,15 @@
   "contracts": [
     {
       "role": "Built identity types, bundle loader, local selection, result envelope and scoped absences",
-      "bytes": 17398,
+      "bytes": 17633,
       "source_ref": "src/lib.rs",
-      "sha256": "9d26bd7cb7fcd2a21fce87b140b50507d3063ef3a93a47ac297da17541279aba"
+      "sha256": "737340284720bbc2eac2a135f7d632f7eb584c8fb9d408c784ea77456a41c8ed"
     },
     {
       "role": "Built storage keys, publication, exact resolution, catalogue CAS, retirement and live selection",
-      "bytes": 20507,
+      "bytes": 24195,
       "source_ref": "src/registry.rs",
-      "sha256": "67395daab4745670d2062d0573e4b0d242d0c80e223df491a22c7361765d7801"
+      "sha256": "69ae2444d9a5ff336b70323df9d75eb782e5e03f033284c5ae6345d9d9ac1d16"
     },
     {
       "role": "Built adapter over the shared membus client, including retained uncertain Attempt",
@@ -24,15 +24,15 @@
     },
     {
       "role": "Built explicit CLI options and result/error projections",
-      "bytes": 12240,
+      "bytes": 12576,
       "source_ref": "src/main.rs",
-      "sha256": "27ef04a675e4ce5fc2d870af19e36370d0c24bb1f390850a2d19377fc52f5937"
+      "sha256": "7f521c2c0190914a963ae6865be9bd2b2ba26b651d3f27b8d034a4911f7c4b54"
     },
     {
       "role": "Declared shared SDK revision and exact direct dependency versions",
-      "bytes": 710,
+      "bytes": 680,
       "source_ref": "Cargo.toml",
-      "sha256": "a8bb59803180aaa11c7747244b90260ee38bf0d3e3c9014aa67bcf6e88358081"
+      "sha256": "57ecdf5dc62c4c15b38e0267100212cad63b18b35d090c122835f057f9ee7f6c"
     },
     {
       "role": "Resolved dependency identities and registry checksums",

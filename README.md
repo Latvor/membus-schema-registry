@@ -1,13 +1,11 @@
 # membus-schema-registry
 
 > [!IMPORTANT]
-> **Status:** The standalone `store` feature (`Registry`, `sdk`, `schema` CLI) is archived; online collection cataloging is handled by `membus` v2 `CollectionCatalog` (`CF_META`). The offline schema-negotiation library (`default-features = false`, exposing `Bundle`, `negotiate`, `SelectedContext`, and `governance`) remains an active pinned library dependency of `membus-request` (and transitively of `membus-request` consumers such as `machine-tools/rust/ccmsg` and `model-router`). The `bundles/` schema assets are preserved in place for consumer reference.
+> **Status:** The standalone `store` feature (`Registry`, `sdk`, and online `schema` CLI subcommands) is archived; online collection cataloging is handled by `membus` v2 `CollectionCatalog` (`CF_META`). The offline schema-negotiation library (`default-features = false`, exposing `Bundle`, `negotiate`, `SelectedContext`, and `governance`) and offline `schema` CLI subcommands (`verify-structure`, `check-edition`, offline bundle `negotiate`/`resolve`) remain active, with the library pinned by `membus-request` (and transitively by `membus-request` consumers such as `machine-tools/rust/ccmsg` and `model-router`). The `bundles/` schema assets are preserved in place for consumer reference.
 
-Immutable schema and protocol documents plus offline negotiation library (with archived `store`-gated CLI/registry) over membus keys
+Immutable schema and protocol documents plus offline negotiation/governance library and CLI (with archived `store`-gated online registry) over membus keys
 
-Rust library (`schema_registry`) for exact-identity offline schema negotiation
-(no store dependency under `--no-default-features`) plus an archived
-`store`-gated `schema` CLI and registry layer. Built interfaces and source
+Rust library (`schema_registry`) and offline `schema` CLI for exact-identity offline schema negotiation and governance (no store dependency under `--no-default-features`) plus an archived `store`-gated online registry layer. Built interfaces and source
 provenance are maintained in `src/`, `docs/CONTRACT-PINS.json`, and native
 Membus (`repo-membus-schema-registry`). There is no resident registry process.
 

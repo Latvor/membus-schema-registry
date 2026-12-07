@@ -9,7 +9,6 @@ name = "schema_registry"
 [[bin]]
 name = "schema"
 path = "src/main.rs"
-required-features = ["store"]
 
 [[test]]
 name = "core"

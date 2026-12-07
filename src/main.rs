@@ -1,11 +1,15 @@
+#[cfg(feature = "store")]
 use membus::client::{Client, Deadline, Options, Transport};
-use schema_registry::{governance::*, registry::*, sdk::SdkStore, *};
+#[cfg(feature = "store")]
+use schema_registry::{registry::*, sdk::SdkStore};
+use schema_registry::{governance::*, *};
 use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
-    time::{Duration, Instant},
 };
+#[cfg(feature = "store")]
+use std::time::{Duration, Instant};
 
 struct Args {
     command: String,
@@ -87,6 +91,7 @@ impl Args {
     fn opt(&self, k: &str) -> Option<&str> {
         self.values.get(k).map(String::as_str)
     }
+    #[cfg(feature = "store")]
     fn number<T: std::str::FromStr>(&self, k: &str) -> Result<T> {
         self.val(k)?
             .parse()
@@ -115,6 +120,7 @@ fn bundle(a: &Args) -> Result<Bundle> {
         None => Ok(Bundle::default()),
     }
 }
+#[cfg(feature = "store")]
 fn identity(a: &Args) -> Result<Identity> {
     let i = Identity {
         family: a.val("--id")?.into(),
@@ -125,6 +131,7 @@ fn identity(a: &Args) -> Result<Identity> {
     i.validate()?;
     Ok(i)
 }
+#[cfg(feature = "store")]
 fn deadline(a: &Args) -> Result<Deadline> {
     let ms = a
         .opt("--timeout-ms")
@@ -139,6 +146,7 @@ fn deadline(a: &Args) -> Result<Deadline> {
         local: Instant::now() + Duration::from_millis(ms),
     })
 }
+#[cfg(feature = "store")]
 fn online<T: Transport>(a: &Args, client: Client<T>, d: Deadline) -> Result<Value> {
     let mut registry = Registry {
         store: SdkStore::new(client, "schema-cli".into())?,
@@ -277,25 +285,28 @@ fn run() -> Result<Value> {
     if let Some(id) = a.opt("--id") {
         validate_name(id)?;
     }
-    if a.command == "publish" {
-        let _ = read_bounded(Path::new(a.val("--document")?), MAX_DOCUMENT)?;
-    }
-    let d = deadline(&a)?;
-    let options = Options::new("schema-cli", membus::MAX_FRAME);
-    if let Some(tcp) = a.opt("--tcp") {
-        let address = tcp.parse().map_err(|_| Error::Invalid("TCP address"))?;
-        let client = Client::connect_tcp(address, options, d.local).map_err(store_error)?;
-        return online(&a, client, d);
-    }
-    #[cfg(windows)]
-    if let Some(pipe) = a.opt("--pipe") {
-        let client =
-            Client::connect_pipe(Path::new(pipe), options, d.local).map_err(store_error)?;
-        return online(&a, client, d);
-    }
-    #[cfg(not(windows))]
-    if a.opt("--pipe").is_some() {
-        return Err(Error::Invalid("named pipes require Windows"));
+    #[cfg(feature = "store")]
+    {
+        if a.command == "publish" {
+            let _ = read_bounded(Path::new(a.val("--document")?), MAX_DOCUMENT)?;
+        }
+        let d = deadline(&a)?;
+        let options = Options::new("schema-cli", membus::MAX_FRAME);
+        if let Some(tcp) = a.opt("--tcp") {
+            let address = tcp.parse().map_err(|_| Error::Invalid("TCP address"))?;
+            let client = Client::connect_tcp(address, options, d.local).map_err(store_error)?;
+            return online(&a, client, d);
+        }
+        #[cfg(windows)]
+        if let Some(pipe) = a.opt("--pipe") {
+            let client =
+                Client::connect_pipe(Path::new(pipe), options, d.local).map_err(store_error)?;
+            return online(&a, client, d);
+        }
+        #[cfg(not(windows))]
+        if a.opt("--pipe").is_some() {
+            return Err(Error::Invalid("named pipes require Windows"));
+        }
     }
     Err(Error::RegistryUnavailable)
 }

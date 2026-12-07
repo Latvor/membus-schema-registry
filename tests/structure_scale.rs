@@ -48,3 +48,27 @@ fn cycles_without_a_structural_edge_are_components_only() {
     assert!(r.violations.is_empty());
     assert!(r.ok);
 }
+
+#[test]
+fn many_parallel_structural_edges_report_duplicate_once() {
+    const PARALLEL: usize = 100_000;
+    let records = vec![RecordRelations {
+        id: "parent".into(),
+        relations: (0..PARALLEL)
+            .map(|_| Relation {
+                relation: HAS_PART.into(),
+                target: "child".into(),
+                metadata: None,
+            })
+            .collect(),
+    }];
+    let r = verify_structure(&records, &StructurePolicy::default());
+    assert!(!r.ok);
+    assert_eq!(r.records, 1);
+    assert_eq!(r.nodes, 2);
+    assert_eq!(r.edges, PARALLEL);
+    assert_eq!(r.structural_edges, PARALLEL);
+    assert!(r.sccs.is_empty());
+    assert_eq!(r.violations.len(), 1);
+    assert_eq!(r.violations[0].code, "duplicate-edge");
+}
