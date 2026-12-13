@@ -12,9 +12,9 @@
     },
     {
       "role": "Built storage keys, publication, exact resolution, catalogue CAS, retirement and live selection",
-      "bytes": 24195,
+      "bytes": 24435,
       "source_ref": "src/registry.rs",
-      "sha256": "69ae2444d9a5ff336b70323df9d75eb782e5e03f033284c5ae6345d9d9ac1d16"
+      "sha256": "666f7526b58d2e47926a220683bf6a3eb2cd5985e8ae93a0e1130a51b913a9c5"
     },
     {
       "role": "Built adapter over the shared membus client, including retained uncertain Attempt",

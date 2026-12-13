@@ -62,7 +62,10 @@ pub struct Publication {
     pub retired: bool,
 }
 pub use crate::Resolution;
-/// Explicit operator assertion for the reviewed release's nonexpiring namespace.
+/// Explicit operator assertion that the namespace is nonexpiring, bound to the
+/// frozen membus.kv/1 definition bundled as `bundles/kv1.md` (its SHA-256).
+/// That document is an immutable snapshot and is not advanced with the compiled
+/// membus dependency, so re-review its retention semantics before moving that pin.
 /// Lifecycle-enabled stores are unsupported until a real policy capability is received.
 pub enum PublicationPolicy {
     ReleasePinnedNonexpiring { kv_definition_sha256: String },
