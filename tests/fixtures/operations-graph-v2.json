@@ -1,0 +1,93 @@
+{
+  "records": [
+    {
+      "id": "health-board-v2",
+      "kind": "goal",
+      "content": {},
+      "relations": [
+        {"relation": "has-part", "target": "snap-v2-partial", "metadata": {"inverse": "part-of"}},
+        {"relation": "has-part", "target": "snap-v2-complete", "metadata": {"inverse": "part-of"}}
+      ]
+    },
+    {
+      "id": "snap-v2-partial",
+      "kind": "scorecard-snapshot-v2",
+      "content": {
+        "repository": "example/service",
+        "snapshot": "snap-v2-partial",
+        "commit": null,
+        "label": null,
+        "recorded_at": "2026-12-09T10:00:00Z",
+        "axis_set": "wave-1",
+        "status": "partial",
+        "composite": {"score_bp": null, "grade": null, "coverage": ["technical_debt", "regression_risk"]},
+        "axes": {
+          "technical_debt": {"status": "scored", "score_bp": 8100, "grade": "B", "weight": 25},
+          "regression_risk": {"status": "scored", "score_bp": 7800, "grade": "C", "weight": 30},
+          "structural_graph": {"status": "insufficient_evidence", "score_bp": null, "grade": null, "weight": 25, "missing": [{"field": "graph"}]},
+          "test_boundary_discipline": {"status": "insufficient_evidence", "score_bp": null, "grade": null, "weight": 20, "missing": [{"field": "suite"}]}
+        }
+      },
+      "relations": []
+    },
+    {
+      "id": "snap-v2-complete",
+      "kind": "scorecard-snapshot-v2",
+      "content": {
+        "repository": "example/service",
+        "snapshot": "snap-v2-complete",
+        "commit": "4567def",
+        "label": "full wave",
+        "recorded_at": "2026-12-09T11:00:00Z",
+        "axis_set": "wave-1",
+        "status": "complete",
+        "composite": {"score_bp": 8900, "grade": "B", "coverage": ["technical_debt", "regression_risk", "structural_graph", "test_boundary_discipline"]},
+        "axes": {
+          "technical_debt": {"status": "scored", "score_bp": 9000, "grade": "A", "weight": 25},
+          "regression_risk": {"status": "scored", "score_bp": 8800, "grade": "B", "weight": 30},
+          "structural_graph": {"status": "scored", "score_bp": 9100, "grade": "A", "weight": 25},
+          "test_boundary_discipline": {"status": "scored", "score_bp": 8700, "grade": "B", "weight": 20}
+        }
+      },
+      "relations": []
+    },
+    {
+      "id": "release-build-v2",
+      "kind": "goal",
+      "content": {},
+      "relations": [
+        {"relation": "has-part", "target": "job-train-v2", "metadata": {"inverse": "part-of"}},
+        {"relation": "has-part", "target": "triage-v2", "metadata": {"inverse": "part-of"}}
+      ]
+    },
+    {
+      "id": "job-train-v2",
+      "kind": "compute-continuation-v2",
+      "content": {
+        "job_key": "job-train-v2",
+        "job_kind": "TrainJob",
+        "goal_id": "release-build-v2",
+        "submitter_id": "coordinator",
+        "submitted_at": "2026-12-09T12:00:00Z",
+        "continuation": {
+          "handler_task": "triage-v2",
+          "agent_id": "triager",
+          "accepts": ["succeeded", "infrastructure_failure"],
+          "unaccepted_settlement": {
+            "goal_id": "release-build-v2",
+            "on_outcome": {
+              "succeeded": "achieved",
+              "failed": "failed",
+              "cancelled": "abandoned",
+              "timed_out": "failed",
+              "infrastructure_failure": "failed"
+            }
+          }
+        },
+        "edge_types": [{"predicate": "continues-with", "target": "triage-v2"}]
+      },
+      "relations": [{"relation": "continues-with", "target": "triage-v2"}]
+    },
+    {"id": "triage-v2", "kind": "task", "content": {}, "relations": []}
+  ]
+}

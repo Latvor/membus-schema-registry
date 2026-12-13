@@ -600,6 +600,36 @@
       "file": "persistent-hotspot-alert-v1.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "scorecard-snapshot",
+        "sha256": "b813cd4acf843803aefe5047667fbcb4852d825eef63734428fb497ee59f8520",
+        "version": {
+          "minor": 0,
+          "major": 2
+        },
+        "wire_id": "scorecard-snapshot/v2"
+      },
+      "source_ref": "campaign-board@b178510:src/scorecard/score.rs",
+      "file": "scorecard-snapshot-v2.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
+    },
+    {
+      "identity": {
+        "family": "compute-continuation",
+        "sha256": "2176a9068fdb1cd5140b07d0c9c36d2c331cbc79bf193ccf32c6706f7e7fbc4f",
+        "version": {
+          "minor": 0,
+          "major": 2
+        },
+        "wire_id": "compute-continuation/v2"
+      },
+      "source_ref": "managed-ai-coordination@ca824bc:packages/ecosystem-runtime/src/coord_ecosystem/settlement_routes.py",
+      "file": "compute-continuation-v2.schema.json",
+      "publisher_claim": "definition owner; implementation support is caller-declared",
+      "content_kind": "application/json"
     }
   ]
 }

@@ -22,13 +22,14 @@ use serde::Serialize;
 use std::collections::BTreeMap;
 
 pub use editions::{
-    check_edition_migration, schema_binding_digest, DomainChange, DomainEdition, EditionReport,
-    EditionVersion, SystemEdition,
+    check_edition_migration, check_edition_migration_with_options, schema_binding_digest,
+    DomainChange, DomainEdition, EditionReport, EditionVersion, MigrationOptions, SystemEdition,
 };
 pub use structure::{
-    parse_records, verify_structure, RecordRelations, Relation, StructurePolicy, StructureReport,
+    parse_records, verify_content_pointers, verify_structure, ContentPointerPolicy,
+    RecordRelations, Relation, StructurePolicy, StructureReport,
 };
-pub use superset::schema_accepts_superset;
+pub use superset::{find_disallowed_keywords, schema_accepts_superset};
 
 pub const HAS_PART: &str = "has-part";
 pub const PART_OF: &str = "part-of";

@@ -1,0 +1,145 @@
+{
+  "applied_dialect_keywords": [
+    "$defs",
+    "$id",
+    "$ref",
+    "$schema",
+    "additionalProperties",
+    "allOf",
+    "anyOf",
+    "const",
+    "definitions",
+    "description",
+    "enum",
+    "exclusiveMaximum",
+    "exclusiveMinimum",
+    "items",
+    "maxItems",
+    "maxLength",
+    "maximum",
+    "minItems",
+    "minLength",
+    "minimum",
+    "oneOf",
+    "pattern",
+    "properties",
+    "required",
+    "title",
+    "type"
+  ],
+  "rows": [
+    {
+      "name": "added-default-annotation",
+      "old": {
+        "type": "object",
+        "properties": {"title": {"type": "string"}}
+      },
+      "new": {
+        "type": "object",
+        "properties": {"title": {"type": "string", "default": "untitled"}}
+      },
+      "expected_registry_ok": true,
+      "expected_dialect_violation": true,
+      "expected_applied_validate_ok": false,
+      "expected_applied_additive_ok": false
+    },
+    {
+      "name": "malformed-string-required",
+      "old": {
+        "type": "object",
+        "properties": {"a": {"type": "string"}}
+      },
+      "new": {
+        "type": "object",
+        "properties": {"a": {"type": "string"}},
+        "required": "a"
+      },
+      "expected_registry_ok": false,
+      "expected_dialect_violation": false,
+      "expected_applied_validate_ok": false,
+      "expected_applied_additive_ok": false
+    },
+    {
+      "name": "annotation-under-unevaluated-properties",
+      "old": {
+        "properties": {"x": {"type": "string"}},
+        "unevaluatedProperties": false
+      },
+      "new": {
+        "description": "clarified",
+        "properties": {"x": {"type": "string", "title": "X"}},
+        "unevaluatedProperties": false
+      },
+      "expected_registry_ok": true,
+      "expected_dialect_violation": true,
+      "expected_applied_validate_ok": false,
+      "expected_applied_additive_ok": false
+    },
+    {
+      "name": "enum-and-bound-widening",
+      "old": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["state"],
+        "properties": {
+          "state": {"type": "string", "enum": ["open"]},
+          "count": {"type": "integer", "maximum": 10}
+        }
+      },
+      "new": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["state"],
+        "properties": {
+          "state": {"type": "string", "enum": ["open", "done"]},
+          "count": {"type": "integer", "maximum": 100}
+        }
+      },
+      "expected_registry_ok": true,
+      "expected_dialect_violation": false,
+      "expected_applied_validate_ok": true,
+      "expected_applied_additive_ok": false
+    },
+    {
+      "name": "anyof-branch-additive",
+      "old": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["val"],
+        "properties": {"val": {"anyOf": [{"type": "string"}]}}
+      },
+      "new": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["val"],
+        "properties": {"val": {"anyOf": [{"type": "string"}, {"type": "null"}]}}
+      },
+      "expected_registry_ok": true,
+      "expected_dialect_violation": false,
+      "expected_applied_validate_ok": true,
+      "expected_applied_additive_ok": true
+    },
+    {
+      "name": "defs-ref-unchanged-with-optional-property",
+      "old": {
+        "type": "object",
+        "additionalProperties": false,
+        "$defs": {"tag": {"type": "string"}},
+        "properties": {"t": {"$ref": "#/$defs/tag"}}
+      },
+      "new": {
+        "type": "object",
+        "additionalProperties": false,
+        "$defs": {"tag": {"type": "string"}},
+        "properties": {
+          "t": {"$ref": "#/$defs/tag"},
+          "note": {"type": "string"}
+        }
+      },
+      "expected_registry_ok": true,
+      "expected_dialect_violation": false,
+      "expected_applied_validate_ok": true,
+      "expected_applied_additive_ok": false
+    }
+  ]
+}

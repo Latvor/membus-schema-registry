@@ -1,6 +1,6 @@
 //! Conservative JSON Schema superset checking for backward-compatible upgrades.
-use serde_json::{Map, Value};
-use std::collections::BTreeSet;
+use serde_json::{Map, Number, Value};
+use std::{cmp::Ordering, collections::BTreeSet};
 
 const ANNOTATIONS: &[&str] = &[
     "title",
@@ -16,6 +16,61 @@ fn is_permissive_schema(v: &Value) -> bool {
         Value::Bool(true) => true,
         Value::Object(o) => o.keys().all(|k| ANNOTATIONS.contains(&k.as_str())),
         _ => false,
+    }
+}
+
+fn exact_int(n: &Number) -> Option<i128> {
+    if let Some(i) = n.as_i64() {
+        Some(i128::from(i))
+    } else {
+        n.as_u64().map(i128::from)
+    }
+}
+
+/// Exact mathematical ordering between an `i128` and a finite `f64`.
+fn cmp_i128_f64(i: i128, f: f64) -> Option<Ordering> {
+    if !f.is_finite() {
+        return None;
+    }
+    // 2^127 is exactly representable as f64; i128 covers [-2^127, 2^127 - 1].
+    const TWO_POW_127: f64 = 170_141_183_460_469_231_731_687_303_715_884_105_728.0;
+    if f < -TWO_POW_127 {
+        return Some(Ordering::Greater);
+    }
+    if f >= TWO_POW_127 {
+        return Some(Ordering::Less);
+    }
+    let trunc = f.trunc();
+    let frac = f - trunc;
+    let ft = trunc as i128;
+    Some(match i.cmp(&ft) {
+        Ordering::Equal => {
+            if frac > 0.0 {
+                Ordering::Less
+            } else if frac < 0.0 {
+                Ordering::Greater
+            } else {
+                Ordering::Equal
+            }
+        }
+        other => other,
+    })
+}
+
+/// Exact mathematical comparison of two JSON numbers without lossy `i64`/`u64`
+/// to `f64` rounding. Returns `None` on non-finite values so callers fail closed.
+fn compare_json_numbers(a: &Number, b: &Number) -> Option<Ordering> {
+    match (exact_int(a), exact_int(b)) {
+        (Some(ia), Some(ib)) => Some(ia.cmp(&ib)),
+        (Some(ia), None) => cmp_i128_f64(ia, b.as_f64()?),
+        (None, Some(ib)) => cmp_i128_f64(ib, a.as_f64()?).map(Ordering::reverse),
+        (None, None) => {
+            let (fa, fb) = (a.as_f64()?, b.as_f64()?);
+            if !fa.is_finite() || !fb.is_finite() {
+                return None;
+            }
+            fa.partial_cmp(&fb)
+        }
     }
 }
 
@@ -196,10 +251,18 @@ fn check_keyword(
         },
         // `contains` without minContains requires at least one match.
         "minContains" => {
-            let default = new_obj.contains_key("contains").then_some(1.0);
-            match (a.and_then(Value::as_f64), b.map_or(default, Value::as_f64)) {
-                (_, None) if b.is_none() => {}
-                (Some(x), Some(y)) if y <= x => {}
+            let default_one = Number::from(1u64);
+            let nb = match b {
+                Some(v) => v.as_number(),
+                None if new_obj.contains_key("contains") => Some(&default_one),
+                None => return,
+            };
+            match (a.and_then(Value::as_number), nb) {
+                (Some(x), Some(y))
+                    if matches!(
+                        compare_json_numbers(y, x),
+                        Some(Ordering::Less | Ordering::Equal)
+                    ) => {}
                 _ => out.push(format!("{here}: raises a lower bound")),
             }
         }
@@ -217,16 +280,28 @@ fn check_keyword(
             _ => out.push(format!("{here}: changes alternatives")),
         },
         "minLength" | "minimum" | "exclusiveMinimum" | "minItems" | "minProperties" => {
-            match (a.and_then(Value::as_f64), b.and_then(Value::as_f64)) {
-                (_, None) if b.is_none() => {}
-                (Some(x), Some(y)) if y <= x => {}
+            if b.is_none() {
+                return;
+            }
+            match (a.and_then(Value::as_number), b.and_then(Value::as_number)) {
+                (Some(x), Some(y))
+                    if matches!(
+                        compare_json_numbers(y, x),
+                        Some(Ordering::Less | Ordering::Equal)
+                    ) => {}
                 _ => out.push(format!("{here}: raises a lower bound")),
             }
         }
         "maxLength" | "maximum" | "exclusiveMaximum" | "maxItems" | "maxProperties" => {
-            match (a.and_then(Value::as_f64), b.and_then(Value::as_f64)) {
-                (_, None) if b.is_none() => {}
-                (Some(x), Some(y)) if y >= x => {}
+            if b.is_none() {
+                return;
+            }
+            match (a.and_then(Value::as_number), b.and_then(Value::as_number)) {
+                (Some(x), Some(y))
+                    if matches!(
+                        compare_json_numbers(y, x),
+                        Some(Ordering::Greater | Ordering::Equal)
+                    ) => {}
                 _ => out.push(format!("{here}: lowers an upper bound")),
             }
         }
@@ -272,6 +347,44 @@ const SCHEMA_MAP_KEYWORDS: &[&str] = &[
     "patternProperties",
     "properties",
 ];
+
+/// Report every schema keyword at any schema-bearing location in `schema` that
+/// is absent from `allowed`. Property names under `properties` and instance
+/// data under `enum`, `const`, or `default` are never treated as keywords.
+pub fn find_disallowed_keywords(
+    schema: &Value,
+    allowed: &BTreeSet<String>,
+    at: &str,
+    out: &mut Vec<String>,
+) {
+    let Some(o) = schema.as_object() else {
+        return;
+    };
+    for (k, sub) in o {
+        let ks = k.as_str();
+        if !allowed.contains(ks) {
+            out.push(format!(
+                "{at}.{ks}: keyword '{ks}' is outside the applied dialect"
+            ));
+        }
+        match sub {
+            Value::Object(_) if SCHEMA_KEYWORDS.contains(&ks) => {
+                find_disallowed_keywords(sub, allowed, &format!("{at}.{ks}"), out);
+            }
+            Value::Array(items) if SCHEMA_ARRAY_KEYWORDS.contains(&ks) => {
+                for (i, s) in items.iter().enumerate() {
+                    find_disallowed_keywords(s, allowed, &format!("{at}.{ks}[{i}]"), out);
+                }
+            }
+            Value::Object(m) if SCHEMA_MAP_KEYWORDS.contains(&ks) => {
+                for (name, s) in m {
+                    find_disallowed_keywords(s, allowed, &format!("{at}.{ks}.{name}"), out);
+                }
+            }
+            _ => {}
+        }
+    }
+}
 
 /// Report every identity keyword `old` declares at a schema location where
 /// `new` (the same location, if it still exists) no longer declares it. Only

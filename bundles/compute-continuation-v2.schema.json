@@ -1,0 +1,269 @@
+{
+  "$defs": {
+    "outcome": {
+      "enum": [
+        "succeeded",
+        "failed",
+        "cancelled",
+        "timed_out",
+        "infrastructure_failure"
+      ]
+    },
+    "settlement": {
+      "additionalProperties": false,
+      "properties": {
+        "goal_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        },
+        "on_outcome": {
+          "additionalProperties": false,
+          "description": "Goal state for each terminal outcome. Every outcome is bound.",
+          "properties": {
+            "cancelled": {
+              "enum": [
+                "achieved",
+                "failed",
+                "abandoned"
+              ]
+            },
+            "failed": {
+              "enum": [
+                "achieved",
+                "failed",
+                "abandoned"
+              ]
+            },
+            "infrastructure_failure": {
+              "enum": [
+                "achieved",
+                "failed",
+                "abandoned"
+              ]
+            },
+            "succeeded": {
+              "enum": [
+                "achieved",
+                "failed",
+                "abandoned"
+              ]
+            },
+            "timed_out": {
+              "enum": [
+                "achieved",
+                "failed",
+                "abandoned"
+              ]
+            }
+          },
+          "required": [
+            "succeeded",
+            "failed",
+            "cancelled",
+            "timed_out",
+            "infrastructure_failure"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "goal_id",
+        "on_outcome"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "compute-continuation/v2",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Disposition of one submitted non-agent compute job (BuildJob, TestJob, RenderJob or TrainJob). Exactly one of continuation or terminal_settlement is declared, and every terminal outcome (succeeded, failed, cancelled, timed_out, infrastructure_failure) reaches either the continuation handler or a goal settlement, so no settled job leaves a stalled task behind. Goal membership follows the single-directed invariant: either the goal stores has-part to this record with goal_id named in content, or the child stores belongs-to-goal to the goal when the goal stores no has-part edge, never both.",
+  "oneOf": [
+    {
+      "required": [
+        "continuation"
+      ]
+    },
+    {
+      "required": [
+        "terminal_settlement"
+      ]
+    }
+  ],
+  "properties": {
+    "continuation": {
+      "additionalProperties": false,
+      "description": "Explicit continuation handler that resumes when the job settles.",
+      "else": {
+        "required": [
+          "unaccepted_settlement"
+        ]
+      },
+      "if": {
+        "properties": {
+          "accepts": {
+            "allOf": [
+              {
+                "contains": {
+                  "const": "succeeded"
+                }
+              },
+              {
+                "contains": {
+                  "const": "failed"
+                }
+              },
+              {
+                "contains": {
+                  "const": "cancelled"
+                }
+              },
+              {
+                "contains": {
+                  "const": "timed_out"
+                }
+              },
+              {
+                "contains": {
+                  "const": "infrastructure_failure"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "properties": {
+        "accepts": {
+          "description": "Outcomes that resume the handler.",
+          "items": {
+            "$ref": "#/$defs/outcome"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "agent_id": {
+          "maxLength": 4096,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "handler_task": {
+          "maxLength": 120,
+          "minLength": 1,
+          "not": {
+            "pattern": "[^A-Za-z0-9_-]"
+          },
+          "type": "string"
+        },
+        "unaccepted_settlement": {
+          "$ref": "#/$defs/settlement",
+          "description": "Goal settlement for every outcome the handler does not accept."
+        }
+      },
+      "required": [
+        "handler_task",
+        "agent_id",
+        "accepts"
+      ],
+      "then": {
+        "not": {
+          "required": [
+            "unaccepted_settlement"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "edge_types": {
+      "description": "Directed local references, stored once on the source record. A structural edge (has-part) lives on the parent; its inverse label part-of is never a stored predicate, and no record stores an edge back to its parent.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "predicate": {
+            "not": {
+              "anyOf": [
+                {
+                  "pattern": "[^a-z0-9_-]"
+                },
+                {
+                  "const": "part-of"
+                }
+              ]
+            },
+            "pattern": "^[a-z]",
+            "type": "string"
+          },
+          "target": {
+            "maxLength": 120,
+            "minLength": 1,
+            "not": {
+              "pattern": "[^A-Za-z0-9_-]"
+            },
+            "type": "string"
+          }
+        },
+        "required": [
+          "predicate",
+          "target"
+        ],
+        "type": "object"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "goal_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "not": {
+        "pattern": "[^A-Za-z0-9_-]"
+      },
+      "type": "string"
+    },
+    "job_key": {
+      "maxLength": 120,
+      "minLength": 1,
+      "not": {
+        "pattern": "[^A-Za-z0-9_-]"
+      },
+      "type": "string"
+    },
+    "job_kind": {
+      "enum": [
+        "BuildJob",
+        "TestJob",
+        "RenderJob",
+        "TrainJob"
+      ]
+    },
+    "request_digest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "submitted_at": {
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$",
+      "type": "string"
+    },
+    "submitter_id": {
+      "maxLength": 4096,
+      "pattern": "\\S",
+      "type": "string"
+    },
+    "terminal_settlement": {
+      "$ref": "#/$defs/settlement",
+      "description": "Terminal goal-settlement binding: the job's outcome settles the goal."
+    }
+  },
+  "required": [
+    "job_key",
+    "job_kind",
+    "goal_id",
+    "submitter_id",
+    "submitted_at"
+  ],
+  "title": "Compute task continuation and terminal settlement",
+  "type": "object"
+}

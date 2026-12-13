@@ -1,0 +1,414 @@
+{
+  "$defs": {
+    "axis": {
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "scored"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "grade": {
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  "F"
+                ]
+              },
+              "score_bp": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "insufficient_evidence"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "grade": {
+                "type": "null"
+              },
+              "missing": {
+                "minItems": 1
+              },
+              "score_bp": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "missing"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "factors": {
+          "items": {
+            "properties": {
+              "factor": {
+                "maxLength": 4096,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "penalty_bp": {
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "factor"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "grade": {
+          "enum": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "F",
+            null
+          ]
+        },
+        "missing": {
+          "items": {
+            "properties": {
+              "field": {
+                "maxLength": 4096,
+                "pattern": "\\S",
+                "type": "string"
+              }
+            },
+            "required": [
+              "field"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "score_bp": {
+          "maximum": 10000,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "status": {
+          "enum": [
+            "scored",
+            "insufficient_evidence"
+          ]
+        },
+        "weight": {
+          "maximum": 100,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "status",
+        "score_bp",
+        "grade",
+        "weight"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "scorecard-snapshot/v2",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "complete"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "axes": {
+            "additionalProperties": {
+              "properties": {
+                "status": {
+                  "const": "scored"
+                }
+              }
+            }
+          },
+          "composite": {
+            "properties": {
+              "coverage": {
+                "minItems": 4
+              },
+              "grade": {
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  "F"
+                ]
+              },
+              "score_bp": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "partial"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "composite": {
+            "properties": {
+              "coverage": {
+                "maxItems": 3,
+                "minItems": 1
+              },
+              "grade": {
+                "type": "null"
+              },
+              "score_bp": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "insufficient_evidence"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "composite": {
+            "properties": {
+              "coverage": {
+                "maxItems": 0
+              },
+              "grade": {
+                "type": "null"
+              },
+              "score_bp": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "description": "One Wave-1 repository health scorecard snapshot (v2 producer parity): the composite and the four weighted axes, in basis points (0-10000, higher is healthier). Missing evidence is reported per axis and never imputed; partial snapshots keep composite.score_bp and composite.grade null, and commit/label may be null when absent.",
+  "properties": {
+    "axes": {
+      "additionalProperties": false,
+      "properties": {
+        "regression_risk": {
+          "$ref": "#/$defs/axis",
+          "properties": {
+            "weight": {
+              "const": 30
+            }
+          }
+        },
+        "structural_graph": {
+          "$ref": "#/$defs/axis",
+          "properties": {
+            "weight": {
+              "const": 25
+            }
+          }
+        },
+        "technical_debt": {
+          "$ref": "#/$defs/axis",
+          "properties": {
+            "weight": {
+              "const": 25
+            }
+          }
+        },
+        "test_boundary_discipline": {
+          "$ref": "#/$defs/axis",
+          "properties": {
+            "weight": {
+              "const": 20
+            }
+          }
+        }
+      },
+      "required": [
+        "technical_debt",
+        "regression_risk",
+        "structural_graph",
+        "test_boundary_discipline"
+      ],
+      "type": "object"
+    },
+    "axis_set": {
+      "enum": [
+        "wave-1"
+      ]
+    },
+    "commit": {
+      "pattern": "^[0-9a-f]{7,64}$",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "composite": {
+      "additionalProperties": false,
+      "properties": {
+        "coverage": {
+          "items": {
+            "enum": [
+              "technical_debt",
+              "regression_risk",
+              "structural_graph",
+              "test_boundary_discipline"
+            ]
+          },
+          "maxItems": 4,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "grade": {
+          "enum": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "F",
+            null
+          ]
+        },
+        "score_bp": {
+          "maximum": 10000,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "score_bp",
+        "grade",
+        "coverage"
+      ],
+      "type": "object"
+    },
+    "edge_types": {
+      "description": "Directed local references, stored once on the source record. A structural edge (has-part) lives on the parent; its inverse label part-of is never a stored predicate, and no record stores an edge back to its parent.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "predicate": {
+            "not": {
+              "anyOf": [
+                {
+                  "pattern": "[^a-z0-9_-]"
+                },
+                {
+                  "const": "part-of"
+                }
+              ]
+            },
+            "pattern": "^[a-z]",
+            "type": "string"
+          },
+          "target": {
+            "maxLength": 120,
+            "minLength": 1,
+            "not": {
+              "pattern": "[^A-Za-z0-9_-]"
+            },
+            "type": "string"
+          }
+        },
+        "required": [
+          "predicate",
+          "target"
+        ],
+        "type": "object"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "label": {
+      "maxLength": 4096,
+      "pattern": "\\S",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "recorded_at": {
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$",
+      "type": "string"
+    },
+    "repository": {
+      "maxLength": 4096,
+      "pattern": "\\S",
+      "type": "string"
+    },
+    "snapshot": {
+      "maxLength": 120,
+      "minLength": 1,
+      "not": {
+        "pattern": "[^A-Za-z0-9_-]"
+      },
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "complete",
+        "partial",
+        "insufficient_evidence"
+      ]
+    }
+  },
+  "required": [
+    "repository",
+    "snapshot",
+    "recorded_at",
+    "axis_set",
+    "status",
+    "composite",
+    "axes"
+  ],
+  "title": "Repository health scorecard snapshot",
+  "type": "object"
+}

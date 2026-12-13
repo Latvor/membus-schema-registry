@@ -431,7 +431,8 @@ fn inverse_label_may_not_be_declared() {
     );
     assert_eq!(vcodes(&r), ["inverse-declared-as-predicate"]);
 
-    // A domain may declare further structural inverses for its own predicates.
+    // Domain-declared relation_vocabulary.inverses is refused with domain-malformed
+    // for parity with the domain selector; built-in has-part/part-of stays governed.
     let mut d = domain("work", json!("3"), &["contains-step"], s.clone());
     d["relation_vocabulary"]["inverses"] =
         json!({"contains-step": "step-of", "has-member": "member-of"});
@@ -439,8 +440,9 @@ fn inverse_label_may_not_be_declared() {
     let a = f.domain("a.json", domain("work", json!("1"), &[], s.clone()));
     let proposed = f.system(&[c], bind(&s), json!({}));
     let r = check_edition_migration(&f.system(&[a], bind(&s), json!({})), &proposed, &none());
-    assert_eq!(vcodes(&r), ["inverse-without-predicate"]);
-    assert_eq!(proposed.inverses()["contains-step"], "step-of");
+    let c_codes = vcodes(&r);
+    assert!(c_codes.contains(&"domain-malformed"), "{c_codes:?}");
+    assert_eq!(proposed.inverses(), default_inverses());
 }
 
 #[test]
@@ -946,7 +948,9 @@ fn conflicting_inverse_declarations_are_refused() {
     let s = task_schema();
     let base = f.domain("base.json", domain("work", json!("1"), &[HAS_PART], s.clone()));
 
-    // Overriding built-in has-part -> part-of with a conflicting inverse.
+    // Domain-declared inverses are refused at parse time (domain-malformed),
+    // retiring the unreachable domain-inverse override path while keeping
+    // built-in has-part -> part-of immutable.
     let mut conflict_builtin = domain("work", json!("2"), &[HAS_PART], s.clone());
     conflict_builtin["relation_vocabulary"]["inverses"] = json!({HAS_PART: "belongs-to"});
     let b = f.domain("b.json", conflict_builtin);
@@ -955,10 +959,9 @@ fn conflicting_inverse_declarations_are_refused() {
         &f.system(&[b], bind(&s), json!({})),
         &none(),
     );
-    assert_eq!(vcodes(&r), ["inverse-ambiguous"]);
-    assert_eq!(r.violations[0].subject, HAS_PART);
+    let codes = vcodes(&r);
+    assert!(codes.contains(&"domain-malformed"), "{codes:?}");
 
-    // Two sibling domains disagreeing on the inverse of a custom predicate.
     let mut d1 = domain("work", json!("2"), &[HAS_PART, "contains-step"], s.clone());
     d1["relation_vocabulary"]["inverses"] = json!({"contains-step": "step-of"});
     let mut d2 = domain("extra", json!("1"), &["contains-step"], s.clone());
@@ -970,8 +973,8 @@ fn conflicting_inverse_declarations_are_refused() {
         &f.system(&[p1, p2], bind(&s), json!({})),
         &none(),
     );
-    assert_eq!(vcodes(&r), ["inverse-ambiguous"]);
-    assert_eq!(r.violations[0].subject, "contains-step");
+    let codes = vcodes(&r);
+    assert!(codes.contains(&"domain-malformed"), "{codes:?}");
 }
 
 #[test]

@@ -51,6 +51,187 @@ impl Default for StructurePolicy {
     }
 }
 
+/// Policy for reconciling content-level pointers and edge mirrors against
+/// stored structural and non-structural relations.
+#[derive(Debug, Clone)]
+pub struct ContentPointerPolicy {
+    /// JSON pointers inside record `content` naming a parent record that must
+    /// store a structural edge to this record (e.g. `"/goal_id"`).
+    pub parent_fields: BTreeSet<String>,
+    /// JSON pointer inside record `content` -> required stored outgoing
+    /// relation predicate (e.g. `"/continuation/handler_task" -> "continues-with"`).
+    pub edge_fields: BTreeMap<String, String>,
+    /// Optional JSON pointer inside record `content` naming an array of
+    /// `{"predicate", "target"}` mirror objects (e.g. `"/edge_types"`).
+    /// Checked whenever present on a record.
+    pub mirror_field: Option<String>,
+    /// Structural predicates (predicate -> inverse label). Defaults to `default_inverses()`.
+    pub inverses: BTreeMap<String, String>,
+}
+
+impl Default for ContentPointerPolicy {
+    fn default() -> Self {
+        Self {
+            parent_fields: BTreeSet::new(),
+            edge_fields: BTreeMap::new(),
+            mirror_field: None,
+            inverses: default_inverses(),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct RawRecord {
+    id: String,
+    #[serde(default)]
+    content: Value,
+    #[serde(default)]
+    relations: Vec<Relation>,
+}
+
+fn parse_raw_records(bytes: &[u8]) -> Result<Vec<RawRecord>> {
+    let value: Value = serde_json::from_slice(bytes)?;
+    let list = match value {
+        Value::Array(_) => value,
+        Value::Object(mut o) => o.remove("records").ok_or(Error::Invalid(
+            "expected an array of records or {\"records\": [...]}",
+        ))?,
+        _ => return Err(Error::Invalid("expected an array of records")),
+    };
+    Ok(serde_json::from_value(list)?)
+}
+
+/// Reconcile content-level parent pointers, edge pointers, and edge mirrors
+/// against stored record relations so no refused child -> parent fact or
+/// unstored edge can hide in record content.
+pub fn verify_content_pointers(bytes: &[u8], policy: &ContentPointerPolicy) -> StructureReport {
+    let raw = match parse_raw_records(bytes) {
+        Ok(r) => r,
+        Err(e) => {
+            return StructureReport {
+                ok: false,
+                records: 0,
+                nodes: 0,
+                edges: 0,
+                structural_edges: 0,
+                sccs: Vec::new(),
+                violations: vec![violation("malformed-records", "records", e.to_string())],
+            };
+        }
+    };
+
+    let mut out = BTreeSet::new();
+    let inverses = if policy.inverses.is_empty() {
+        default_inverses()
+    } else {
+        policy.inverses.clone()
+    };
+
+    let mut nodes: BTreeSet<&str> = BTreeSet::new();
+    let mut structural_pairs: BTreeSet<(&str, &str)> = BTreeSet::new();
+    let mut stored_by_record: BTreeMap<&str, BTreeSet<(&str, &str)>> = BTreeMap::new();
+    let mut total_edges = 0usize;
+    let mut structural_edges = 0usize;
+
+    for r in &raw {
+        nodes.insert(r.id.as_str());
+        let entry = stored_by_record.entry(r.id.as_str()).or_default();
+        for rel in &r.relations {
+            total_edges += 1;
+            nodes.insert(rel.target.as_str());
+            entry.insert((rel.relation.as_str(), rel.target.as_str()));
+            if inverses.contains_key(rel.relation.as_str()) {
+                structural_edges += 1;
+                structural_pairs.insert((r.id.as_str(), rel.target.as_str()));
+            }
+        }
+    }
+
+    for r in &raw {
+        for ptr in &policy.parent_fields {
+            if let Some(target) = r.content.pointer(ptr).and_then(Value::as_str) {
+                if !target.is_empty() && !structural_pairs.contains(&(target, r.id.as_str())) {
+                    out.insert(violation(
+                        "content-parent-mismatch",
+                        format!("{} ({ptr})", r.id),
+                        format!(
+                            "names parent '{target}', which stores no structural edge to '{}'",
+                            r.id
+                        ),
+                    ));
+                }
+            }
+        }
+        let stored = stored_by_record.get(r.id.as_str());
+        for (ptr, req_rel) in &policy.edge_fields {
+            if let Some(target) = r.content.pointer(ptr).and_then(Value::as_str) {
+                let present = stored.is_some_and(|s| s.contains(&(req_rel.as_str(), target)));
+                if !target.is_empty() && !present {
+                    out.insert(violation(
+                        "content-edge-missing",
+                        format!("{} ({ptr})", r.id),
+                        format!("names '{target}' without a stored '{req_rel}' relation"),
+                    ));
+                }
+            }
+        }
+        if let Some(mirror_ptr) = policy.mirror_field.as_deref() {
+            if let Some(mirror_val) = r.content.pointer(mirror_ptr) {
+                let Some(items) = mirror_val.as_array() else {
+                    out.insert(violation(
+                        "edge-mirror-divergence",
+                        r.id.as_str(),
+                        format!("{mirror_ptr} must be an array of edge mirror objects"),
+                    ));
+                    continue;
+                };
+                let mut mirrored: BTreeSet<(&str, &str)> = BTreeSet::new();
+                let mut malformed = false;
+                for item in items {
+                    let (Some(pred), Some(target)) = (
+                        item.get("predicate").and_then(Value::as_str),
+                        item.get("target").and_then(Value::as_str),
+                    ) else {
+                        malformed = true;
+                        continue;
+                    };
+                    if structural_pairs.contains(&(target, r.id.as_str())) {
+                        out.insert(violation(
+                            "content-back-reference",
+                            format!("{} -[{pred}]-> {target}", r.id),
+                            format!(
+                                "content mirror lists an edge to '{target}', which stores a structural edge to '{}'",
+                                r.id
+                            ),
+                        ));
+                    }
+                    mirrored.insert((pred, target));
+                }
+                let empty = BTreeSet::new();
+                let stored_set = stored.unwrap_or(&empty);
+                if malformed || mirrored != *stored_set {
+                    out.insert(violation(
+                        "edge-mirror-divergence",
+                        r.id.as_str(),
+                        format!("{mirror_ptr} does not match stored relations"),
+                    ));
+                }
+            }
+        }
+    }
+
+    let violations: Vec<Violation> = out.into_iter().collect();
+    StructureReport {
+        ok: violations.is_empty(),
+        records: raw.len(),
+        nodes: nodes.len(),
+        edges: total_edges,
+        structural_edges,
+        sccs: Vec::new(),
+        violations,
+    }
+}
+
 #[derive(Serialize, Debug, Clone, PartialEq)]
 pub struct StructureReport {
     pub ok: bool,

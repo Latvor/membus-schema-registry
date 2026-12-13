@@ -3,10 +3,10 @@ use membus::client::{Client, Deadline, Options, Transport};
 #[cfg(feature = "store")]
 use schema_registry::{registry::*, sdk::SdkStore};
 use schema_registry::{governance::*, *};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use std::{
-    collections::{BTreeMap, BTreeSet},
-    path::Path,
+    collections::{BTreeMap, BTreeSet, VecDeque},
+    path::{Path, PathBuf},
 };
 #[cfg(feature = "store")]
 use std::time::{Duration, Instant};
@@ -68,7 +68,14 @@ impl Args {
                 "--require-live-catalogue",
             ],
             "verify-structure" => &["--records", "--system"],
-            "check-edition" => &["--current", "--proposed", "--require-predicates"],
+            "check-edition" => &[
+                "--current",
+                "--proposed",
+                "--require-predicates",
+                "--pin-store",
+                "--dialect",
+                "--schema-store",
+            ],
             _ => return Err(Error::Invalid("unknown command")),
         };
         if values
@@ -107,6 +114,55 @@ impl Args {
             minor: minor.parse().map_err(|_| Error::Invalid("minor"))?,
         })
     }
+}
+fn is_hex64(s: &str) -> bool {
+    s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+fn load_system_edition(path: &Path, pin_store: Option<&Path>) -> Result<SystemEdition> {
+    let Some(store) = pin_store else {
+        return SystemEdition::load(path);
+    };
+    let bytes = read_bounded(path, MAX_SYSTEM)?;
+    let system_sha = digest(&bytes);
+    let document: Map<String, Value> = serde_json::from_slice(&bytes)?;
+    let mut expected_by_path: BTreeMap<String, VecDeque<String>> = BTreeMap::new();
+    if let Some(pins) = document.get("domains").and_then(Value::as_array) {
+        for pin in pins {
+            if let (Some(p), Some(sha)) = (
+                pin.get("path").and_then(Value::as_str),
+                pin.get("sha256").and_then(Value::as_str),
+            ) {
+                expected_by_path
+                    .entry(p.to_string())
+                    .or_default()
+                    .push_back(sha.to_string());
+            }
+        }
+    }
+    let base = path.parent().unwrap_or(Path::new("."));
+    Ok(SystemEdition::resolve(path.into(), document, |p| {
+        let want = expected_by_path.get_mut(p).and_then(VecDeque::pop_front);
+        let primary = read_bounded(&base.join(p), MAX_DOMAIN);
+        let matches_primary = primary
+            .as_ref()
+            .ok()
+            .is_some_and(|b| want.as_deref().is_none_or(|w| digest(b) == w));
+        if matches_primary {
+            return primary;
+        }
+        if let Some(w) = want.as_deref().filter(|w| is_hex64(w)) {
+            if let Ok(stored) = read_bounded(&store.join(w), MAX_DOMAIN) {
+                return Ok(stored);
+            }
+        }
+        primary
+    })
+    .with_sha256(system_sha))
+}
+fn load_dialect(path: &Path) -> Result<BTreeSet<String>> {
+    let list: Vec<String> = serde_json::from_slice(&read_bounded(path, MAX_SYSTEM)?)
+        .map_err(|_| Error::Invalid("dialect must be a JSON array of strings"))?;
+    Ok(list.into_iter().collect())
 }
 fn load_json<T: serde::de::DeserializeOwned>(path: &str) -> Result<T> {
     Ok(serde_json::from_slice(&read_bounded(
@@ -231,7 +287,7 @@ fn governance(a: &Args) -> Result<Option<Value>> {
             serde_json::to_value(verify_structure(&records, &policy))?
         }
         "check-edition" => {
-            let required: BTreeSet<String> = a
+            let required_predicates: BTreeSet<String> = a
                 .opt("--require-predicates")
                 .map(|s| {
                     s.split(',')
@@ -240,10 +296,21 @@ fn governance(a: &Args) -> Result<Option<Value>> {
                         .collect()
                 })
                 .unwrap_or_default();
-            serde_json::to_value(check_edition_migration(
-                &SystemEdition::load(Path::new(a.val("--current")?))?,
-                &SystemEdition::load(Path::new(a.val("--proposed")?))?,
-                &required,
+            let pin_store = a.opt("--pin-store").map(Path::new);
+            let allowed_dialect_keywords = a
+                .opt("--dialect")
+                .map(|p| load_dialect(Path::new(p)))
+                .transpose()?;
+            let schema_store = a.opt("--schema-store").map(PathBuf::from);
+            let options = MigrationOptions {
+                required_predicates,
+                allowed_dialect_keywords,
+                schema_store,
+            };
+            serde_json::to_value(check_edition_migration_with_options(
+                &load_system_edition(Path::new(a.val("--current")?), pin_store)?,
+                &load_system_edition(Path::new(a.val("--proposed")?), pin_store)?,
+                &options,
             ))?
         }
         _ => return Ok(None),
