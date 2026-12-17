@@ -11,7 +11,7 @@
         },
         "wire_id": "membus.kv/1"
       },
-      "source_ref": "2ff1d9fc42ad60b0f3449e4f45fa2288e06c019c:docs/KV1.md",
+      "source_ref": "docs/KV1.md",
       "file": "kv1.md",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "text/markdown"
@@ -26,7 +26,7 @@
         },
         "wire_id": "oulipoly.session-read/v1"
       },
-      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/session-read-v1.schema.json",
+      "source_ref": "schemas/session-read-v1.schema.json",
       "file": "session-read-v1.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
@@ -41,7 +41,7 @@
         },
         "wire_id": "oulipoly.session-read-request/v1"
       },
-      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/session-read-request-v1.schema.json",
+      "source_ref": "schemas/session-read-request-v1.schema.json",
       "file": "session-read-request-v1.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
@@ -56,7 +56,7 @@
         },
         "wire_id": "oulipoly.session-locate/v1"
       },
-      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/session-locate-v1.schema.json",
+      "source_ref": "schemas/session-locate-v1.schema.json",
       "file": "session-locate-v1.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
@@ -71,7 +71,7 @@
         },
         "wire_id": "oulipoly.session-locate-request/v1"
       },
-      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/session-locate-request-v1.schema.json",
+      "source_ref": "schemas/session-locate-request-v1.schema.json",
       "file": "session-locate-request-v1.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
@@ -86,7 +86,7 @@
         },
         "wire_id": "oulipoly.integration-config/v1"
       },
-      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/configuration.schema.json",
+      "source_ref": "schemas/configuration.schema.json",
       "file": "configuration-v1.0.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
@@ -101,7 +101,7 @@
         },
         "wire_id": "oulipoly.integration-config/v1"
       },
-      "source_ref": "296682e3305f1e2a70e4e9487984c03225b72199:schemas/configuration.schema.json",
+      "source_ref": "schemas/configuration.schema.json",
       "file": "configuration.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
@@ -116,7 +116,7 @@
         },
         "wire_id": "oulipoly.integration-config/v2"
       },
-      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/configuration-v2.schema.json",
+      "source_ref": "schemas/configuration-v2.schema.json",
       "file": "configuration-v2.0.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
@@ -131,7 +131,7 @@
         },
         "wire_id": "oulipoly.integration-config/v2"
       },
-      "source_ref": "73959a6b778b80e3e4c64e6fb8fdb37d62af2a0a:schemas/configuration-v2.schema.json",
+      "source_ref": "schemas/configuration-v2.schema.json",
       "file": "configuration-v2.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
@@ -146,7 +146,7 @@
         },
         "wire_id": "oulipoly.route-request/v1"
       },
-      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/route-request.schema.json",
+      "source_ref": "schemas/route-request.schema.json",
       "file": "route-request.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
@@ -161,7 +161,7 @@
         },
         "wire_id": "oulipoly.route-request/v2"
       },
-      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/route-request-v2.schema.json",
+      "source_ref": "schemas/route-request-v2.schema.json",
       "file": "route-request-v2.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
@@ -176,7 +176,7 @@
         },
         "wire_id": "oulipoly.route-policy/v1"
       },
-      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/route-policy-v1.schema.json",
+      "source_ref": "schemas/route-policy-v1.schema.json",
       "file": "route-policy-v1.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
@@ -191,7 +191,7 @@
         },
         "wire_id": "oulipoly.router-assessment/v1"
       },
-      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/router-assessment-v1.schema.json",
+      "source_ref": "schemas/router-assessment-v1.schema.json",
       "file": "router-assessment-v1.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
@@ -206,7 +206,7 @@
         },
         "wire_id": "oulipoly.router-decision-log/v1"
       },
-      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/router-decision-log.schema.json",
+      "source_ref": "schemas/router-decision-log.schema.json",
       "file": "router-decision-log.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
@@ -221,7 +221,7 @@
         },
         "wire_id": "oulipoly.codec-lifecycle-log/v1"
       },
-      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/codec-lifecycle-log.schema.json",
+      "source_ref": "schemas/codec-lifecycle-log.schema.json",
       "file": "codec-lifecycle-log.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
@@ -236,7 +236,7 @@
         },
         "wire_id": "oulipoly.router-contract-index/v1"
       },
-      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/router-contracts.json",
+      "source_ref": "schemas/router-contracts.json",
       "file": "router-contracts.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
@@ -251,7 +251,7 @@
         },
         "wire_id": "oulipoly.router-contract-index/v2"
       },
-      "source_ref": "cefdbacfe36c54091cf6774454be3bea3a81b7d0:schemas/router-contracts-v2.json",
+      "source_ref": "schemas/router-contracts-v2.json",
       "file": "router-contracts-v2.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
@@ -446,7 +446,7 @@
         },
         "wire_id": "scorecard-snapshot/v1"
       },
-      "source_ref": "9161ef582812e1f9f89a5fbed929549bf659bc68:src/scorecard/score.rs",
+      "source_ref": "src/scorecard/score.rs",
       "file": "scorecard-snapshot-v1.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
@@ -491,7 +491,7 @@
         },
         "wire_id": "compute-continuation/v1"
       },
-      "source_ref": "a8c8290811df2585a5dc9df77b4458ac74e9a62f:cognition/workspace/compute_submit.py",
+      "source_ref": "cognition/workspace/compute_submit.py",
       "file": "compute-continuation-v1.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
@@ -611,7 +611,7 @@
         },
         "wire_id": "scorecard-snapshot/v2"
       },
-      "source_ref": "campaign-board@b178510:src/scorecard/score.rs",
+      "source_ref": "src/scorecard/score.rs",
       "file": "scorecard-snapshot-v2.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"
@@ -626,7 +626,7 @@
         },
         "wire_id": "compute-continuation/v2"
       },
-      "source_ref": "managed-ai-coordination@ca824bc:packages/ecosystem-runtime/src/coord_ecosystem/settlement_routes.py",
+      "source_ref": "packages/ecosystem-runtime/src/coord_ecosystem/settlement_routes.py",
       "file": "compute-continuation-v2.schema.json",
       "publisher_claim": "definition owner; implementation support is caller-declared",
       "content_kind": "application/json"

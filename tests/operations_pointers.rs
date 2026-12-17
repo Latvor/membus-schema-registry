@@ -113,7 +113,7 @@ fn content_parent_mismatch_back_reference_edge_missing_and_mirror_divergence_are
 
 #[test]
 fn child_to_goal_edge_policy_supports_belongs_to_goal_direction() {
-    // When a domain chooses child-stored belongs-to-goal without goal has-part,
+    // When a domain chooses child-stored belongs-to-goal without a has-part on the goal,
     // /goal_id is configured as an edge_field instead of a parent_field.
     let policy = ContentPointerPolicy {
         parent_fields: BTreeSet::new(),

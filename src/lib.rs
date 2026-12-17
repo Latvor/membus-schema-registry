@@ -1,9 +1,5 @@
-//! Immutable definitions and exact-identity negotiation. See README.md and Membus `repo-membus-schema-registry`.
+//! Immutable definitions and exact-identity negotiation. See README.md.
 pub mod governance;
-#[cfg(feature = "store")]
-pub mod registry;
-#[cfg(feature = "store")]
-pub mod sdk;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -53,8 +49,6 @@ pub enum Error {
         peer: Vec<Identity>,
     },
     Deadline,
-    #[cfg(feature = "store")]
-    Store(membus::client::Error),
     Io(std::io::Error),
     Json(serde_json::Error),
 }
@@ -81,12 +75,6 @@ impl Error {
             Self::CatalogueConflict { .. } => "catalogue_conflict",
             Self::Deadline => "deadline",
             Self::Retired => "retired",
-            #[cfg(feature = "store")]
-            Self::Store(membus::client::Error::Uncertain { .. }) => "uncertain",
-            #[cfg(feature = "store")]
-            Self::Store(membus::client::Error::Transport(_)) => "registry_unavailable",
-            #[cfg(feature = "store")]
-            Self::Store(_) => "store_refusal",
             Self::Io(_) => "io_error",
             Self::Json(_) | Self::Invalid(_) => "invalid",
         }
@@ -382,15 +370,6 @@ pub fn negotiate(
     requirements: &[Requirement],
 ) -> Result<Negotiated> {
     negotiate_inner(Some(bundle), local, peer, requirements)
-}
-#[cfg(feature = "store")]
-pub(crate) fn validate_negotiation_inputs(
-    local: &[Offer],
-    peer: &[Offer],
-    requirements: &[Requirement],
-) -> Result<()> {
-    // Preserve original-set admission checks without resolving an as-yet ineligible winner.
-    negotiate_inner(None, local, peer, requirements).map(|_| ())
 }
 fn negotiate_inner(
     bundle: Option<&Bundle>,

@@ -280,7 +280,7 @@ impl Fixture {
         })
     }
 }
-fn task_schema() -> Value {
+fn sample_schema() -> Value {
     json!({"type":"object","additionalProperties":false,"required":["title"],
         "properties":{"title":{"type":"string","minLength":1},
         "state":{"type":"string","enum":["open","done"]}}})
@@ -303,8 +303,8 @@ fn vcodes(r: &EditionReport) -> Vec<&'static str> {
 #[test]
 fn has_part_edition_upgrade_is_accepted() {
     let mut f = Fixture::new();
-    let old = task_schema();
-    let mut new = task_schema();
+    let old = sample_schema();
+    let mut new = sample_schema();
     new["properties"]["state"]["enum"] = json!(["open", "done", "blocked"]);
     new["properties"]["parts"] = json!({"type":"array","items":{"type":"string"}});
     let a = f.domain(
@@ -333,7 +333,7 @@ fn has_part_edition_upgrade_is_accepted() {
 #[test]
 fn unchanged_edition_is_accepted_and_requirement_is_enforced() {
     let mut f = Fixture::new();
-    let s = task_schema();
+    let s = sample_schema();
     let a = f.domain(
         "d.json",
         domain("work", json!("1"), &["depends-on"], s.clone()),
@@ -349,7 +349,7 @@ fn unchanged_edition_is_accepted_and_requirement_is_enforced() {
 #[test]
 fn pins_must_verify() {
     let mut f = Fixture::new();
-    let s = task_schema();
+    let s = sample_schema();
     let a = f.domain("d.json", domain("work", json!("1"), &[], s.clone()));
     let current = f.system(std::slice::from_ref(&a), bind(&s), json!({}));
     let mut forged = a.clone();
@@ -367,7 +367,7 @@ fn pins_must_verify() {
 #[test]
 fn dropping_or_rewinding_editions_is_refused() {
     let mut f = Fixture::new();
-    let s = task_schema();
+    let s = sample_schema();
     let v2 = f.domain(
         "v2.json",
         domain("work", json!("2"), &["depends-on", "refines"], s.clone()),
@@ -401,7 +401,7 @@ fn dropping_or_rewinding_editions_is_refused() {
 #[test]
 fn identity_fields_are_frozen_and_versions_monotonic() {
     let mut f = Fixture::new();
-    let s = task_schema();
+    let s = sample_schema();
     let a = f.domain("d.json", domain("work", json!("1"), &[], s.clone()));
     let current = f.system(std::slice::from_ref(&a), bind(&s), json!({}));
     let proposed = f.system(
@@ -418,7 +418,7 @@ fn identity_fields_are_frozen_and_versions_monotonic() {
 #[test]
 fn inverse_label_may_not_be_declared() {
     let mut f = Fixture::new();
-    let s = task_schema();
+    let s = sample_schema();
     let a = f.domain("a.json", domain("work", json!("1"), &[], s.clone()));
     let b = f.domain(
         "b.json",
@@ -448,11 +448,11 @@ fn inverse_label_may_not_be_declared() {
 #[test]
 fn bindings_must_resolve_and_stay_compatible() {
     let mut f = Fixture::new();
-    let old = task_schema();
+    let old = sample_schema();
     let a = f.domain("a.json", domain("work", json!("1"), &[], old.clone()));
     let current = f.system(&[a], bind(&old), json!({}));
 
-    let mut stricter = task_schema();
+    let mut stricter = sample_schema();
     stricter["required"] = json!(["title", "state"]);
     stricter["properties"]["state"]["enum"] = json!(["open"]);
     stricter["properties"]["title"]["minLength"] = json!(3);
@@ -504,7 +504,7 @@ fn bindings_must_resolve_and_stay_compatible() {
 #[test]
 fn malformed_bindings_are_refused_in_either_edition() {
     let mut f = Fixture::new();
-    let s = task_schema();
+    let s = sample_schema();
     let a = f.domain("a.json", domain("work", json!("1"), &[], s.clone()));
     let pins = std::slice::from_ref(&a);
     let empty = f.system(pins, json!({}), json!({}));
@@ -750,9 +750,9 @@ fn schema_superset_reports_dropped_identity_keywords() {
 #[test]
 fn rebinding_to_a_schema_that_drops_an_anchor_is_refused() {
     let mut f = Fixture::new();
-    let mut old = task_schema();
+    let mut old = sample_schema();
     old["properties"]["title"]["$anchor"] = json!("title");
-    let mut new = task_schema();
+    let mut new = sample_schema();
     new["properties"]["title"]["minLength"] = json!(0);
     let a = f.domain("a.json", domain("work", json!("1"), &[], old.clone()));
     let b = f.domain("b.json", domain("work", json!("2"), &[], new.clone()));
@@ -945,7 +945,7 @@ fn schema_superset_refuses_removing_keywords_that_shield_siblings() {
 #[test]
 fn conflicting_inverse_declarations_are_refused() {
     let mut f = Fixture::new();
-    let s = task_schema();
+    let s = sample_schema();
     let base = f.domain("base.json", domain("work", json!("1"), &[HAS_PART], s.clone()));
 
     // Domain-declared inverses are refused at parse time (domain-malformed),
@@ -980,10 +980,10 @@ fn conflicting_inverse_declarations_are_refused() {
 #[test]
 fn requirements_and_ambiguity() {
     let mut f = Fixture::new();
-    let s = task_schema();
+    let s = sample_schema();
     let mut needs = domain("tools", json!("1"), &[], s.clone());
     needs["requires_domains"] = json!(["research"]);
-    let mut other = task_schema();
+    let mut other = sample_schema();
     other["required"] = json!([]);
     let a = f.domain("a.json", needs);
     let b = f.domain("b.json", domain("work", json!("1"), &[], other));
@@ -1199,7 +1199,7 @@ fn cli_offline_governance_runs_without_store_feature() {
         "work",
         json!("1"),
         &[HAS_PART],
-        task_schema(),
+        sample_schema(),
     ))
     .unwrap();
     fs::write(root.join("domain.json"), &domain_bytes).unwrap();
@@ -1210,7 +1210,7 @@ fn cli_offline_governance_runs_without_store_feature() {
         "store_schema": "managed-ai-store/1",
         "core_version": "0.4.2",
         "domains": [{"path": "domain.json", "sha256": digest(&domain_bytes)}],
-        "schema_bindings": bind(&task_schema()),
+        "schema_bindings": bind(&sample_schema()),
     });
     let system_path = root.join("system.json");
     fs::write(&system_path, serde_json::to_vec_pretty(&system_doc).unwrap()).unwrap();

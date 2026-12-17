@@ -6,45 +6,33 @@
   "contracts": [
     {
       "role": "Built identity types, bundle loader, local selection, result envelope and scoped absences",
-      "bytes": 17633,
+      "bytes": 16793,
       "source_ref": "src/lib.rs",
-      "sha256": "737340284720bbc2eac2a135f7d632f7eb584c8fb9d408c784ea77456a41c8ed"
-    },
-    {
-      "role": "Built storage keys, publication, exact resolution, catalogue CAS, retirement and live selection",
-      "bytes": 24435,
-      "source_ref": "src/registry.rs",
-      "sha256": "666f7526b58d2e47926a220683bf6a3eb2cd5985e8ae93a0e1130a51b913a9c5"
-    },
-    {
-      "role": "Built adapter over the shared membus client, including retained uncertain Attempt",
-      "bytes": 5121,
-      "source_ref": "src/sdk.rs",
-      "sha256": "0ad792eef0fbc1fe76a716702fa90b6704e298d4b38242debae700c0d8139473"
+      "sha256": "d7d2ae0fdda768ce1665da985ebf3c0ad18156906e7de1f2239d724a0e84490e"
     },
     {
       "role": "Built explicit CLI options and result/error projections",
-      "bytes": 15271,
+      "bytes": 10350,
       "source_ref": "src/main.rs",
-      "sha256": "22b8ce15e2752906ef14592401578106a0efd87d13296b4ea0bd08c0a59ebba7"
+      "sha256": "58701323f04996b61cb87c4c5e971d56b737e0f149184ae5b647ce5c1c567e64"
     },
     {
-      "role": "Declared shared SDK revision and exact direct dependency versions",
-      "bytes": 680,
+      "role": "Declared direct dependency versions",
+      "bytes": 391,
       "source_ref": "Cargo.toml",
-      "sha256": "57ecdf5dc62c4c15b38e0267100212cad63b18b35d090c122835f057f9ee7f6c"
+      "sha256": "fbdb79738ce323b5797619178c9badab0351b213b1843819f182136e5cde8d38"
     },
     {
       "role": "Resolved dependency identities and registry checksums",
-      "bytes": 5096,
+      "bytes": 4901,
       "source_ref": "Cargo.lock",
-      "sha256": "acce1cd8b5646f69b7791d0f3f7711c7de92d00eba91e13bed84f67e16f7ad0c"
+      "sha256": "9fe68c165dfb17decb8669d5301ebb03cc3d37f206740f8561df1b36198d8d2e"
     },
     {
       "role": "Current release-definition manifest indexing all bundled exact identities",
-      "bytes": 24680,
+      "bytes": 23846,
       "source_ref": "bundles/manifest.json",
-      "sha256": "e4f66bb5b26f2ee8eed3a28b4b2777b9f0e6782d54bb3f8dfcd3e11f40d94f54"
+      "sha256": "fefd9aa8a8f3d5afcd34f39893da6d68abe49a72608c0546fcec44246134d9f6"
     },
     {
       "role": "Checkout preservation of exact bundled definition bytes",
@@ -55,20 +43,14 @@
   ],
   "upstream_pins": [
     {
-      "repository": "managed-ai-coordination",
-      "commit": "ca824bc",
       "path": "packages/ecosystem-runtime/src/coord_ecosystem/settlement_routes.py",
       "role": "Authoritative OUTCOMES vocabulary for compute-continuation/v2"
     },
     {
-      "repository": "managed-ai-coordination",
-      "commit": "ca824bc",
       "path": "packages/ecosystem-runtime/src/coord_ecosystem/compute_jobs.py",
       "role": "Authoritative ComputeKind vocabulary for compute-continuation/v2"
     },
     {
-      "repository": "campaign-board",
-      "commit": "b178510",
       "path": "src/scorecard/score.rs",
       "role": "Authoritative partial composite nullability rule for scorecard-snapshot/v2"
     }

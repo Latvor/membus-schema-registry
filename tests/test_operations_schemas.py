@@ -189,7 +189,7 @@ class Comm(unittest.TestCase):
             lambda m: m.update(channel="push"),
             lambda m: m.update(ledger=[]),
             lambda m: m["ledger"].append({"seq": 5, "at": "2026-11-30T09:00:10Z", "event": "opened"}),
-            lambda m: m.update(recipient_key="reader@example.test"),
+            lambda m: m.update(recipient_key="reader-address-literal"),
         ):
             bad = content("msg-1")
             change(bad)

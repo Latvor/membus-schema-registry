@@ -63,13 +63,13 @@ class OperationsV2Bundles(unittest.TestCase):
         sc_val = Draft202012Validator(json.loads((BUNDLES / "scorecard-snapshot-v2.schema.json").read_text(encoding="utf-8")))
 
         # Partial scorecard with null composite and null commit/label validates; imputed composite fails.
-        partial = content("snap-v2-partial")
+        partial = content("snap-partial")
         self.assertTrue(sc_val.is_valid(partial))
         imputed = copy.deepcopy(partial)
         imputed["composite"]["score_bp"] = 7500
         imputed["composite"]["grade"] = "C"
         self.assertFalse(sc_val.is_valid(imputed))
-        self.assertTrue(sc_val.is_valid(content("snap-v2-complete")))
+        self.assertTrue(sc_val.is_valid(content("snap-complete")))
 
         # Continuation accepts infrastructure_failure and TrainJob; refuses v1 'lost'.
         job = content("job-train-v2")

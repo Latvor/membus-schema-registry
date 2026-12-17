@@ -1,15 +1,9 @@
-#[cfg(feature = "store")]
-use membus::client::{Client, Deadline, Options, Transport};
-#[cfg(feature = "store")]
-use schema_registry::{registry::*, sdk::SdkStore};
 use schema_registry::{governance::*, *};
 use serde_json::{json, Map, Value};
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
     path::{Path, PathBuf},
 };
-#[cfg(feature = "store")]
-use std::time::{Duration, Instant};
 
 struct Args {
     command: String,
@@ -98,12 +92,6 @@ impl Args {
     fn opt(&self, k: &str) -> Option<&str> {
         self.values.get(k).map(String::as_str)
     }
-    #[cfg(feature = "store")]
-    fn number<T: std::str::FromStr>(&self, k: &str) -> Result<T> {
-        self.val(k)?
-            .parse()
-            .map_err(|_| Error::Invalid("unsigned integer option"))
-    }
     fn version(&self) -> Result<Version> {
         let (major, minor) = self
             .val("--version")?
@@ -175,97 +163,6 @@ fn bundle(a: &Args) -> Result<Bundle> {
         Some(p) => Bundle::load(Path::new(p)),
         None => Ok(Bundle::default()),
     }
-}
-#[cfg(feature = "store")]
-fn identity(a: &Args) -> Result<Identity> {
-    let i = Identity {
-        family: a.val("--id")?.into(),
-        wire_id: a.val("--wire-id")?.into(),
-        version: a.version()?,
-        sha256: a.val("--digest")?.into(),
-    };
-    i.validate()?;
-    Ok(i)
-}
-#[cfg(feature = "store")]
-fn deadline(a: &Args) -> Result<Deadline> {
-    let ms = a
-        .opt("--timeout-ms")
-        .unwrap_or("5000")
-        .parse::<u64>()
-        .map_err(|_| Error::Invalid("timeout"))?;
-    if ms == 0 || ms > 60000 {
-        return Err(Error::Invalid("timeout 1..60000ms"));
-    }
-    Ok(Deadline {
-        unix_ms: membus::now_ms() + ms,
-        local: Instant::now() + Duration::from_millis(ms),
-    })
-}
-#[cfg(feature = "store")]
-fn online<T: Transport>(a: &Args, client: Client<T>, d: Deadline) -> Result<Value> {
-    let mut registry = Registry {
-        store: SdkStore::new(client, "schema-cli".into())?,
-    };
-    let policy = PublicationPolicy::ReleasePinnedNonexpiring {
-        kv_definition_sha256: a.opt("--kv-nonexpiring-definition").unwrap_or("").into(),
-    };
-    let result = match a.command.as_str() {
-        "publish" => {
-            let bytes = read_bounded(Path::new(a.val("--document")?), MAX_DOCUMENT)?;
-            let doc = Document {
-                identity: Identity {
-                    family: a.val("--id")?.into(),
-                    wire_id: a.val("--wire-id")?.into(),
-                    version: a.version()?,
-                    sha256: digest(&bytes),
-                },
-                content_kind: a.val("--content-kind")?.into(),
-                publisher_claim: a.val("--publisher-claim")?.into(),
-                source_ref: a.val("--source-ref")?.into(),
-                bytes,
-            };
-            serde_json::to_value(registry.publish(
-                &doc,
-                a.number("--expected-catalog")?,
-                a.val("--operation-id")?,
-                &policy,
-                d,
-            )?)?
-        }
-        "retire" => {
-            json!({"protocol":PROTOCOL,"catalogue":registry.retire(&identity(a)?,a.number("--expected-catalog")?,a.val("--reason")?,a.val("--operation-id")?,&policy,d)?})
-        }
-        "compatible" => {
-            json!({"protocol":PROTOCOL,"candidates":registry.compatible_range(a.val("--id")?,a.number("--major")?,a.number("--min-minor")?,a.number("--max-minor")?,d)?})
-        }
-        "resolve" => {
-            let mut r = match bundle(a)?.exact(a.val("--id")?, a.version()?, a.opt("--digest"))? {
-                Some(doc) => Resolution {
-                    protocol: PROTOCOL.into(),
-                    document: doc.clone(),
-                    source: "bundle".into(),
-                    catalogue_revision: None,
-                    retirement_status: "unknown".into(),
-                    freshness: "bundle".into(),
-                },
-                None => registry.resolve(a.val("--id")?, a.version()?, a.opt("--digest"), d)?,
-            };
-            if a.opt("--require-live-catalogue").is_some() {
-                registry.verify_live_catalogue(&mut r, d)?;
-            }
-            serde_json::to_value(r)?
-        }
-        "negotiate" => serde_json::to_value(registry.negotiate_live(
-            &bundle(a)?,
-            &load_json::<Vec<Offer>>(a.val("--local")?)?,
-            &load_json::<Vec<Offer>>(a.val("--peer")?)?,
-            &load_json::<Vec<Requirement>>(a.val("--required")?)?,
-            d,
-        )?)?,
-        _ => return Err(Error::Invalid("command")),
-    };
-    Ok(result)
 }
 /// Offline governance commands; `None` for commands that need the registry.
 fn governance(a: &Args) -> Result<Option<Value>> {
@@ -351,29 +248,6 @@ fn run() -> Result<Value> {
     }
     if let Some(id) = a.opt("--id") {
         validate_name(id)?;
-    }
-    #[cfg(feature = "store")]
-    {
-        if a.command == "publish" {
-            let _ = read_bounded(Path::new(a.val("--document")?), MAX_DOCUMENT)?;
-        }
-        let d = deadline(&a)?;
-        let options = Options::new("schema-cli", membus::MAX_FRAME);
-        if let Some(tcp) = a.opt("--tcp") {
-            let address = tcp.parse().map_err(|_| Error::Invalid("TCP address"))?;
-            let client = Client::connect_tcp(address, options, d.local).map_err(store_error)?;
-            return online(&a, client, d);
-        }
-        #[cfg(windows)]
-        if let Some(pipe) = a.opt("--pipe") {
-            let client =
-                Client::connect_pipe(Path::new(pipe), options, d.local).map_err(store_error)?;
-            return online(&a, client, d);
-        }
-        #[cfg(not(windows))]
-        if a.opt("--pipe").is_some() {
-            return Err(Error::Invalid("named pipes require Windows"));
-        }
     }
     Err(Error::RegistryUnavailable)
 }

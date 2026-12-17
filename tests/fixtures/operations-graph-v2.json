@@ -5,16 +5,16 @@
       "kind": "goal",
       "content": {},
       "relations": [
-        {"relation": "has-part", "target": "snap-v2-partial", "metadata": {"inverse": "part-of"}},
-        {"relation": "has-part", "target": "snap-v2-complete", "metadata": {"inverse": "part-of"}}
+        {"relation": "has-part", "target": "snap-partial", "metadata": {"inverse": "part-of"}},
+        {"relation": "has-part", "target": "snap-complete", "metadata": {"inverse": "part-of"}}
       ]
     },
     {
-      "id": "snap-v2-partial",
+      "id": "snap-partial",
       "kind": "scorecard-snapshot-v2",
       "content": {
         "repository": "example/service",
-        "snapshot": "snap-v2-partial",
+        "snapshot": "snap-partial",
         "commit": null,
         "label": null,
         "recorded_at": "2026-12-09T10:00:00Z",
@@ -31,11 +31,11 @@
       "relations": []
     },
     {
-      "id": "snap-v2-complete",
+      "id": "snap-complete",
       "kind": "scorecard-snapshot-v2",
       "content": {
         "repository": "example/service",
-        "snapshot": "snap-v2-complete",
+        "snapshot": "snap-complete",
         "commit": "4567def",
         "label": "full wave",
         "recorded_at": "2026-12-09T11:00:00Z",

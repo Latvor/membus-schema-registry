@@ -112,7 +112,7 @@ fn back_edges_from_canvas_records_are_refused() {
         let r = records.iter_mut().find(|r| r.id == child).unwrap();
         r.relations.push(Relation {
             relation: back.into(),
-            target: "frontier-board".into(),
+            target: "overview-board".into(),
             metadata: None,
         });
         verify_structure(&records, &StructurePolicy::default())
@@ -126,7 +126,7 @@ fn back_edges_from_canvas_records_are_refused() {
         let report = with_back_edge(child, back);
         let codes: Vec<_> = report.violations.iter().map(|v| v.code).collect();
         assert_eq!(codes, ["reverse-edge"], "{child}");
-        let mut scc = vec!["frontier-board", child];
+        let mut scc = vec!["overview-board", child];
         scc.sort();
         assert_eq!(report.sccs, [scc], "{child}");
     }
@@ -137,7 +137,7 @@ fn back_edges_from_canvas_records_are_refused() {
         let report = with_back_edge(child, back);
         let codes: Vec<_> = report.violations.iter().map(|v| v.code).collect();
         assert_eq!(codes, ["reverse-edge", "structural-cycle"], "{child}");
-        let mut scc = vec!["capture-landing", "frontier-board", "slice-movement", child];
+        let mut scc = vec!["capture-landing", "overview-board", "slice-movement", child];
         scc.sort();
         assert_eq!(report.sccs, [scc], "{child}");
     }
@@ -163,7 +163,7 @@ fn back_edges_from_canvas_records_are_refused() {
     let r = records.iter_mut().find(|r| r.id == "zones-info").unwrap();
     r.relations.push(Relation {
         relation: PART_OF.into(),
-        target: "frontier-board".into(),
+        target: "overview-board".into(),
         metadata: None,
     });
     let report = verify_structure(&records, &edition_policy());
