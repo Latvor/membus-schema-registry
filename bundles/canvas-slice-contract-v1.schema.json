@@ -48,7 +48,7 @@
       ],
       "type": "object"
     },
-    "goal_anchor": {
+    "layout_anchor": {
       "additionalProperties": false,
       "description": "Placement of a goal, coordinator trajectory or compass checkpoint on the outer frontier, pulling work outward.",
       "properties": {
@@ -371,7 +371,7 @@
       "properties": {
         "goal_anchors": {
           "items": {
-            "$ref": "#/$defs/goal_anchor"
+            "$ref": "#/$defs/layout_anchor"
           },
           "maxItems": 256,
           "minItems": 1,
@@ -453,7 +453,7 @@
     "movement_signals": {
       "items": {
         "enum": [
-          "frontier_prediction",
+          "predicted_frontier",
           "trajectory_movement",
           "revision",
           "objective_overlap",

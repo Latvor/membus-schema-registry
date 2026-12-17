@@ -32,7 +32,7 @@
       "role": "Current release-definition manifest indexing all bundled exact identities",
       "bytes": 23846,
       "source_ref": "bundles/manifest.json",
-      "sha256": "fefd9aa8a8f3d5afcd34f39893da6d68abe49a72608c0546fcec44246134d9f6"
+      "sha256": "e8348c3ac926447de03fb65a8fd73424fb8dcd5e631690a5c01e0a1538dc32c5"
     },
     {
       "role": "Checkout preservation of exact bundled definition bytes",
